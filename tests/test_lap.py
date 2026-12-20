@@ -271,12 +271,19 @@ def test_a_car_that_cannot_climb_a_slope_gets_a_clear_message(env):
         solve_lap(weak, env, build_track(x, y, z))
 
 
-def test_the_choice_of_the_best_way_to_drive_a_segment_never_goes_blind(env):
-    """Regression: where the gear of the first candidate could not reach the speed of the best one, every cost was NaN
-    and the first candidate was kept whatever its time (this car lapped in 121.50 s instead of 121.14 s)."""
+def _example_variant(final_drive, shift_time, torque_scale):
     import json
-    data = json.loads((Path(__file__).parent.parent / "data" / "examples" / "mx5_nd2.json").read_text(encoding="utf-8"))
-    data["powertrain"]["final_drive"], data["powertrain"]["shift_time_s"] = 4.3, 1.0
-    data["powertrain"]["torque_curve"]["torque_nm"] = [t * 1.5 for t in data["powertrain"]["torque_curve"]["torque_nm"]]
     from vdcalc.vehicle import vehicle_from_dict
-    assert solve_lap(vehicle_from_dict(data), env, load_track(EXAMPLE)).lap_time == pytest.approx(121.14, abs=0.01)
+    data = json.loads((Path(__file__).parent.parent / "data" / "examples" / "mx5_nd2.json").read_text(encoding="utf-8"))
+    data["powertrain"]["final_drive"], data["powertrain"]["shift_time_s"] = final_drive, shift_time
+    data["powertrain"]["torque_curve"]["torque_nm"] = [t * torque_scale for t in data["powertrain"]["torque_curve"]["torque_nm"]]
+    return vehicle_from_dict(data)
+
+
+@pytest.mark.parametrize("variant, best", [((4.3, 1.0, 1.5), 121.128), ((2.4, 1.0, 0.6), 133.2245)])
+def test_ways_of_driving_are_compared_where_they_have_the_same_speed(env, variant, best):
+    """In these cars some segment ends at a fast corner the car never reaches, with the ways of driving at different
+    speeds. They are driven on to the next corner and compared there, by time only. `best` is the fastest lap over every
+    possible choice in those segments (worked out by trying them all). Before: 121.50 s (the first way was kept blindly,
+    every estimated cost being NaN) and 133.237 s (an estimate of the time to catch up chose the wrong one)."""
+    assert solve_lap(_example_variant(*variant), env, load_track(EXAMPLE)).lap_time == pytest.approx(best, abs=0.001)

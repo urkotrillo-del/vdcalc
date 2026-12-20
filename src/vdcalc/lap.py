@@ -177,10 +177,12 @@ def _forward(vehicle, env, cap, k_int, bank_int, slope_int, kv_int, ds, start_wi
         early rule, as soon as the next gear accelerates more than the current one (the curves of the two gears cross),
       - a shift takes the shift time at constant speed (no drive force),
       - its speed never exceeds the cap (it follows it when it reaches it).
-    The start gear and shift rule with the least time at the end of the segment are kept. The early rule is only tried
-    again as the plain rev-limit rule when it actually shifted before the rev limit (otherwise both are the same
-    drive). Downshifts are not needed: a gear that cannot be used at the start speed is not tried, and the cap only ever
-    makes the car slower than its limit.
+    The ways of driving are compared where they all arrive at the same speed: the limit of the next corner. There only
+    the time counts, and the fastest is kept. If some way does not reach the limit of that corner (a fast corner whose
+    limit the car never touches), arriving faster still matters after it, so all of them are driven on to the next
+    corner. Each start gear is driven with the early rule; where that rule first shifts before the rev limit, the plain
+    rev-limit rule (the same drive until then) goes on as a separate way. Downshifts are not needed: a gear that cannot be
+    used at the start speed is not tried, and the cap only ever makes the car slower than its limit.
     Each step uses the average of the acceleration at its start and at its end (predict, then correct).
     """
     n = len(cap)
@@ -294,65 +296,90 @@ def _forward(vehicle, env, cap, k_int, bank_int, slope_int, kv_int, ds, start_wi
             k += 1
         return node if k + 1 < n else n - 1
 
+    class _Way:
+        """One way of driving: the car, its shift rule, and the speed, gear and time of every step so far."""
+        __slots__ = ("car", "early", "fired", "v_log", "g_log", "t_log")
+
+        def __init__(self, car, early, v_log, g_log, t_log):
+            self.car, self.early, self.fired = car, early, [False]
+            self.v_log, self.g_log, self.t_log = v_log, g_log, t_log
+
+    def starts(node, v, t, v_log, g_log, t_log):
+        """The ways of starting to accelerate at `node` at speed v: the gear that accelerates best and up to start_window
+        gears above it, each with the early rule (which leaves its rev-limit twin when it first shifts early)."""
+        cond = Conditions(slope_int[node], kv_int[node])
+        usage = min(float(lateral_usage(vehicle, env, v, k_int[node], bank_int[node], cond)), 1.0)
+        a_all = np.asarray(accelerations(vehicle, env, v, cond, False, float(remaining_fraction(usage)))[0], dtype=float).reshape(n_gears)
+        usable = np.flatnonzero(~np.isnan(a_all))
+        best = int(usable[np.argmax(a_all[usable])]) if len(usable) else n_gears - 1
+        tried = [g for g in range(best, min(best + start_window, n_gears - 1) + 1) if g in usable] or [n_gears - 1]
+        return [_Way(_Run(v, t, g), early_shifts, list(v_log), list(g_log), list(t_log)) for g in tried]
+
+    def drive(w, k_from, k_to, out, stops):
+        """Drive the way w from node k_from to k_to and put it in `out` (in `stops` if it stops on a climb).
+
+        Until the early rule first shifts before the rev limit, it is the same drive as the plain rev-limit rule; at
+        that step it leaves its twin with the plain rule, which is driven on from there.
+        """
+        try:
+            for k in range(k_from, k_to):
+                before = w.car.copy() if (w.early and not w.fired[0]) else None
+                g = w.car.gear
+                w.car = advance(w.car, k, w.early, w.fired)
+                if before is not None and w.fired[0]:
+                    drive(_Way(before, False, list(w.v_log), list(w.g_log), list(w.t_log)), k, k_to, out, stops)
+                w.g_log.append(g)
+                w.v_log.append(w.car.v)
+                w.t_log.append(w.car.t)
+        except _CarStops as e:
+            stops.append(e)
+            return
+        out.append(w)
+
+    def _ahead(a, b):
+        """a is sure to stay ahead of b: same gear and shift rule, no shift under way, faster and not later.
+        (Two cars that do the same from the same point at different speeds never cross: the faster one stays ahead.)"""
+        return (a is not b and a.early == b.early and a.fired[0] == b.fired[0] and a.car.gear == b.car.gear
+                and a.car.coast == 0.0 and b.car.coast == 0.0 and a.car.v >= b.car.v and a.car.t <= b.car.t
+                and (a.car.v > b.car.v or a.car.t < b.car.t))
+
     speed[0] = cap[0]
-    carried = None                    # state of a car that is still accelerating when the segment ends (cap not reached)
     i = 0
     while i < n - 1:
-        if carried is None and cap[i + 1] <= speed[i] + 1e-9:       # the cap does not rise: follow it
+        if cap[i + 1] <= speed[i] + 1e-9:                           # the cap does not rise: follow it
             speed[i + 1] = cap[i + 1]
             step_time[i] = 2.0 * ds / (speed[i] + speed[i + 1])
             i += 1
             continue
-        end = segment_end(i)
-        if carried is not None:
-            starts = [carried]
-        else:
-            v0 = float(speed[i])
-            cond = Conditions(slope_int[i], kv_int[i])
-            usage = min(float(lateral_usage(vehicle, env, v0, k_int[i], bank_int[i], cond)), 1.0)
-            a_all = np.asarray(accelerations(vehicle, env, v0, cond, False, float(remaining_fraction(usage)))[0], dtype=float).reshape(n_gears)
-            usable = np.flatnonzero(~np.isnan(a_all))
-            best = int(usable[np.argmax(a_all[usable])]) if len(usable) else n_gears - 1
-            tried = [g for g in range(best, min(best + start_window, n_gears - 1) + 1) if g in usable] or [n_gears - 1]
-            starts = [_Run(v0, 0.0, g) for g in tried]
-        results, stopped = [], None
-        for run in starts:
-            for early in ((True, False) if early_shifts else (False,)):
-                fired = [False]
-                car = run.copy()
-                v_log, g_log, t_log = [car.v], [], [0.0]
-                try:
-                    for k in range(i, end):
-                        g_log.append(car.gear)
-                        car = advance(car, k, early, fired)
-                        v_log.append(car.v)
-                        t_log.append(car.t)
-                except _CarStops as e:                             # this way of driving stops on a climb: discard it
-                    stopped = e
-                    continue
-                results.append((car, v_log, g_log, t_log))
-                if early and not fired[0]:                         # it never shifted early: the rev-limit rule is the same drive
-                    break
-        if not results:                                             # every way of driving stops: the car cannot climb it
-            raise stopped
-        if len(results) > 1:                                        # same end point: least time; one that is slower there pays the time to catch up
-            v_best = max(r[0].v for r in results)
-            cond_end = Conditions(slope_int[end - 1], kv_int[end - 1])
-            a_ref = accel(v_best, results[0][0].gear, end - 1, cond_end)
-            if math.isnan(a_ref):                                   # that gear cannot reach v_best: the best gear that can
-                usage = min(float(lateral_usage(vehicle, env, v_best, k_int[end - 1], bank_int[end - 1], cond_end)), 1.0)
-                a_all = np.asarray(accelerations(vehicle, env, v_best, cond_end, False, float(remaining_fraction(usage)))[0], dtype=float)
-                a_ref = float(np.nanmax(a_all)) if np.any(~np.isnan(a_all)) else 0.0
-            a_end = max(a_ref, 0.5)
-            cost = [r[0].t + (v_best - r[0].v) / a_end for r in results]
-        else:
-            cost = [0.0]
-        run, v_log, g_log, t_log = results[int(np.argmin(cost))]
+        v0 = float(speed[i])
+        ways = starts(i, v0, 0.0, [v0], [], [0.0])
+        k0, end = i, segment_end(i)
+        while True:
+            out, stops = [], []
+            for w in ways:
+                drive(w, k0, end, out, stops)
+            if not out:                                             # every way of driving stops: the car cannot climb it
+                raise stops[0]
+            below = [w for w in out if w.car.v < cap[end] - 1e-6]
+            if not below or end >= n - 1:
+                ways = out
+                break
+            # Some ways of driving do not reach the limit of this corner: for them it is no corner, and arriving faster
+            # still matters after it. Drive them all on to the next corner. The ones on the limit here are all in the
+            # same state: only the fastest goes on, choosing its gear again as at the start of a segment.
+            on_limit = [w for w in out if w.car.v >= cap[end] - 1e-6]
+            ways = [w for w in below if not any(_ahead(o, w) for o in below)]
+            if on_limit:
+                f = min(on_limit, key=lambda w: w.car.t)
+                ways = ways + starts(end, float(cap[end]), f.car.t, f.v_log, f.g_log, f.t_log)
+            k0, end = end, segment_end(end)
+        # all at the same point and at the same speed (the limit of the corner, or the finish line, where the lap
+        # ends): the fastest is the best
+        best = min(ways, key=lambda w: w.car.t)
         for j, k in enumerate(range(i, end)):
-            speed[k + 1] = v_log[j + 1]
-            step_time[k] = t_log[j + 1] - t_log[j]
-            gear[k] = g_log[j]
-        carried = _Run(run.v, 0.0, run.gear, run.coast, run.next_gear) if run.v < cap[end] - 1e-6 else None
+            speed[k + 1] = best.v_log[j + 1]
+            step_time[k] = best.t_log[j + 1] - best.t_log[j]
+            gear[k] = best.g_log[j]
         i = end
     for k in range(n - 1):                                          # held by the cap and not accelerating: no gear
         if abs(speed[k] - cap[k]) < 1e-6 and cap[k + 1] <= cap[k] + 1e-9:
