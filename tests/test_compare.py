@@ -26,4 +26,3 @@ def test_key_figures_mark_what_cannot_be_computed(car, env):
                                               "torque_nm": [0.3 * t for t in car.powertrain.torque_curve.torque_nm]}})
     f = key_figures(weak, env)
     assert f["time_0_200_kmh"] is None and f["time_0_100_kmh"] is not None
-

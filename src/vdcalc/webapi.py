@@ -6,16 +6,20 @@ strings between JavaScript and Python. Nothing here does physics: it validates, 
 Shape of the data exchanged
   vehicle   the dictionary of the vehicle file (the form edits it)
   env       {"gravity": ..., "air_density": ...}
-  circuit   {"x": [...], "y": [...], "z": [...] or null, "bank_deg": [...] or null, "reverse": bool, "start": int}
+  circuit   {"x": [...], "y": [...], "z": [...] or null, "bank_deg": [...] or null, "reverse": bool, "start": int,
+             "smooth_m": curvature smoothing in metres, or null (or absent) for the default}
 Every answer has "ok" and "issues" ([{"level": "error" | "warning", "key": ..., "message": ...}]).
 """
 import json
 
+import numpy as np
+
 from . import compare, results
-from .circuit import CircuitDataError, build_track, check_circuit, parse_circuit_text
+from .circuit import (CircuitDataError, build_track, check_circuit, parse_circuit_text, smoothing_choices,
+                      smoothing_points, table_step)
 from .environment import EnvironmentDataError, environment_from_dict, validate_environment_dict
 from .lap import solve_lap
-from .registry import GROUP_LABELS, REGISTRY, validate_torque_curve, validate_vehicle_dict
+from .registry import GROUP_LABELS, REGISTRY, Issue, validate_torque_curve, validate_vehicle_dict
 from .vehicle import VehicleDataError, parse_torque_curve_text, parse_vehicle_text, vehicle_from_dict
 from . import whatif as whatif_module
 
@@ -98,21 +102,38 @@ def validate(vehicle_json: str, env_json: str) -> str:
     return _dump({"ok": not any(i.level == "error" for i in issues), "issues": _issue_list(issues)})
 
 
+def _smoothing(circuit: dict):
+    """The smoothing chosen by the user [m], or None for the default."""
+    value = circuit.get("smooth_m")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 <= value <= 100.0:
+        raise CircuitDataError([Issue("error", "smooth_m", "The curvature smoothing must be between 0 and 100 m.")])
+    return float(value)
+
+
 def _track(circuit: dict, ds=LAP_DS):
     return build_track(circuit["x"], circuit["y"], circuit.get("z"), circuit.get("bank_deg"), ds=ds,
-                       reverse=bool(circuit.get("reverse", False)), start=int(circuit.get("start", 0)))
+                       reverse=bool(circuit.get("reverse", False)), start=int(circuit.get("start", 0)),
+                       smooth_m=_smoothing(circuit))
 
 
 def circuit_preview(circuit_json: str) -> str:
-    """The contour of the circuit as it will be driven (direction and finish line applied)."""
+    """The contour of the circuit as it will be driven (direction and finish line applied), its height and bank along
+    the distance, and the curvature smoothing: the windows offered and the default, for the lap spacing."""
     circuit = json.loads(circuit_json)
     try:
         track = _track(circuit, CIRCUIT_PREVIEW_DS)
     except (CircuitDataError, ValueError) as e:
         return _dump({"ok": False, "issues": _issues_of(e)})
     issues = check_circuit(circuit["x"], circuit["y"], circuit.get("z"), circuit.get("bank_deg"))
+    step, chosen = table_step(track.length, LAP_DS), _smoothing(circuit)
+    smoothing = smoothing_choices(circuit["x"], circuit["y"], track.length, LAP_DS)
+    smoothing["used_m"] = smoothing["default_m"] if chosen is None else smoothing_points(chosen, step) * step
     return _dump({"ok": True, "issues": _issue_list(issues), "x_m": track.x, "y_m": track.y, "length_m": track.length,
-                  "z_m": track.z})
+                  "z_m": track.z, "position_m": track.s, "bank_deg": np.degrees(track.bank),
+                  "has_height": circuit.get("z") is not None, "has_bank": circuit.get("bank_deg") is not None,
+                  "smoothing": smoothing})
 
 
 # ---------------------------------------------------------------------------------------------

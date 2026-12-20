@@ -84,4 +84,3 @@ def test_tyre_curves(car, env):
     assert np.all(np.diff(tl["front"]["mu_x"]) < 0) and tl["front"]["mu_x"][0] == pytest.approx(1.5)
     assert np.all(np.diff((tl["front"]["mu_x"] * tl["front"]["load_n"])[:25]) > 0)           # the force still grows with the load
     assert tl["front"]["mu_y"][10] == pytest.approx(1.3 - 0.1 * tl["front"]["load_n"][10] / 1000)
-

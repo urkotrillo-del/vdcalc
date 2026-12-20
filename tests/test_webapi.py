@@ -90,3 +90,20 @@ def test_whatif_reports_progress(circuit):
     r = json.loads(webapi.whatif(CAR, "{}", json.dumps(circuit), relative=0.05, progress=lambda d, t: calls.append((d, t)),
                                  study_ds=6.0))
     assert r["ok"] and r["rows"] and calls[-1][0] == calls[-1][1]
+
+
+def test_the_preview_offers_the_smoothing_and_the_lap_uses_the_one_chosen(circuit):
+    p = json.loads(webapi.circuit_preview(json.dumps(circuit)))
+    s = p["smoothing"]
+    assert s["used_m"] == s["default_m"] and s["default_m"] in s["options_m"] and s["options_m"][0] < 3.0
+    assert len(p["position_m"]) == len(p["z_m"]) == len(p["bank_deg"]) and "has_height" in p and "has_bank" in p
+    chosen = s["options_m"][1]
+    q = json.loads(webapi.circuit_preview(json.dumps({**circuit, "smooth_m": chosen})))
+    assert q["smoothing"]["used_m"] == pytest.approx(chosen)
+    lap = json.loads(webapi.calculate_all(CAR, "{}", json.dumps({**circuit, "smooth_m": chosen})))["circuit"]["summary"]
+    assert lap["smoothing_m"] == pytest.approx(chosen)
+
+
+def test_a_smoothing_out_of_range_is_an_error(circuit):
+    r = json.loads(webapi.circuit_preview(json.dumps({**circuit, "smooth_m": -1})))
+    assert not r["ok"] and r["issues"][0]["key"] == "smooth_m"

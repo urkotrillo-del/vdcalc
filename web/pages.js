@@ -204,7 +204,8 @@ function renderCircuitRes(res, ref) {
   let dl = '';
   if (rk) { const d = kf.lap_time_s - rk.lap_time_s; dl = ` <span class="dlt ${Math.abs(d) < 0.005 ? '' : d < 0 ? 'good' : 'bad'}">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s</span>`; }
   document.getElementById('fig-lap-time').innerHTML = s.lap_time_text + dl;
-  document.getElementById('fig-lap-sub').textContent = `${(s.length_m / 1000).toFixed(3)} km · ${s.ds_m.toFixed(1)} m spacing · height ${s.height_min_m.toFixed(1)} to ${s.height_max_m.toFixed(1)} m`;
+  const smooth = s.smoothing_m < 3 ? 'no smoothing' : `smoothing ${Math.round(s.smoothing_m)} m`;
+  document.getElementById('fig-lap-sub').textContent = `${(s.length_m / 1000).toFixed(3)} km · ${s.ds_m.toFixed(1)} m spacing · ${smooth} · height ${s.height_min_m.toFixed(1)} to ${s.height_max_m.toFixed(1)} m`;
   document.getElementById('fig-lap').innerHTML =
     figuresTable(['lap_speed_min_kmh', 'lap_speed_max_kmh', 'lap_speed_avg_kmh', 'lap_max_lateral_g', 'lap_max_braking_g'], kf, rk) +
     (rc && !same ? '<p class="small muted">The reference is on a different circuit: it is not compared here.</p>' : '');

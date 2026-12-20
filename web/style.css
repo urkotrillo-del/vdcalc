@@ -181,6 +181,12 @@ button.pill{border-radius:999px;padding:.35em 1.3em;font-size:.78rem;letter-spac
 #circuit-info{font-size:.85rem;letter-spacing:.03em;color:var(--muted);margin:0 0 .8rem}
 #circuit-info b,#circuit-info strong{color:var(--ink);font-weight:500}
 #map-data{height:min(70vh,660px);min-height:320px}
+.smooth{display:flex;align-items:center;gap:1.2rem;max-width:640px;margin:0 0 .35rem}
+.smooth .slbl{flex:none;font-size:.78rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#smooth-out{flex:none;width:8.5rem;font-size:.85rem;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.smooth-help{margin:0 0 .9rem;max-width:90ch}
+#height-data{margin-top:1rem;padding-top:.5rem}
+#ch-height-data{height:240px}
 .field.choice .unit{display:none}
 .form-grid.withref .field .refv{grid-column:4;grid-row:1}
 
@@ -211,10 +217,11 @@ svg .cgc{fill:#000;stroke:var(--yellow);stroke-width:1.3}svg .cgf{fill:var(--yel
 #view-perf-res .cc{position:relative}
 #view-perf-res .ct{left:0;top:.1rem;color:var(--ink)}
 .ggslide{display:flex;align-items:center;gap:1.2rem;margin:.5rem 0 0 44px;width:calc(100% - 44px);max-width:560px}
-#gg-speed{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:1px;background:#555;outline:0;cursor:pointer}
-#gg-speed::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#fff;border:0}
-#gg-speed::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#fff;border:0}
-#gg-speed::-moz-range-track{height:1px;background:#555}
+#gg-speed,#smooth{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:1px;background:#555;outline:0;cursor:pointer}
+#gg-speed::-webkit-slider-thumb,#smooth::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#fff;border:0}
+#gg-speed::-moz-range-thumb,#smooth::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#fff;border:0}
+#gg-speed::-moz-range-track,#smooth::-moz-range-track{height:1px;background:#555}
+#smooth:disabled{opacity:.3;cursor:default}
 #gg-out{flex:none;width:12.5rem;text-align:right;font-size:.8rem;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .perf-data{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3rem;border-top:1px solid var(--line);padding-top:1.4rem}
 .perf-data .lap .big{font-size:3.2rem;margin-bottom:.4rem}

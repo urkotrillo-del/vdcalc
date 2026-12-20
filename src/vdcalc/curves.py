@@ -122,4 +122,3 @@ def tire_curves(vehicle, env, n=60) -> dict:
         out[axle] = {"load_n": loads, "mu_x": mu_x, "mu_y": mu_y}
     out["mode"] = t.mode
     return out
-

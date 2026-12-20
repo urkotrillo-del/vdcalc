@@ -21,7 +21,9 @@ Data files:
 - **Car**: a JSON file (`data/examples/mx5_nd2.json` is the example; the page can save and load them).
 - **Torque curve**: CSV with `rpm, torque_nm` (comment lines start with `#`).
 - **Circuit**: CSV with `x_m, y_m[, z_m[, bank_deg]]`, the centre line in the order of travel; the first point is the
-  finish line and the line closes by itself. `data/circuits/example_circuit.csv` is an invented example.
+  finish line and the line closes by itself. `data/circuits/example_circuit.csv` is an invented example. The page
+  shows its height and bank, and lets you choose the curvature smoothing (by default twice the distance between the
+  points of the file).
 
 ## Working on it
 

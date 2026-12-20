@@ -81,7 +81,11 @@
       <p class="small muted">File columns: <code>x_m, y_m</code> and optionally <code>z_m, bank_deg</code>. The first point is the finish line.
         Click on the map to move the finish line. Positive bank tilts the road to the left of the direction of travel.</p>
       <p id="circuit-info" class="small"></p>
+      <div class="smooth"><span class="slbl">Curvature smoothing</span><input type="range" id="smooth" min="0" max="5" step="1" value="2" aria-label="Curvature smoothing"><output id="smooth-out"></output></div>
+      <p class="small muted smooth-help">The curvature of the line is averaged over this length of road. It removes the small waves of the line drawn through the points, which make the joins between straights and corners look tighter than they are, but a corner shorter than this length looks more open than it is. The default is twice the usual distance between the points of the file.</p>
       <div class="pnl"><canvas id="map-data" class="map"></canvas></div>
+      <div class="pnl cc" id="height-data"><div class="ct">Height <span class="u">(m)</span> and bank <span class="u">(°)</span></div><div id="ch-height-data" class="chart"></div></div>
+      <p id="height-none" class="small muted" hidden>The file has no height or bank: the circuit is flat.</p>
     </div>
   </section>
 

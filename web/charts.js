@@ -304,10 +304,12 @@ function lapGearChart(c) {
   return o;
 }
 
-function lapHeightChart(c) {
+// On the circuit page (data) the bank is grey: colour is kept for the results.
+function lapHeightChart(c, data = false) {
+  const bank = data ? COLORS[6] : COLORS[4];
   const o = base('Distance (m)', 'Height (m)', ['Height', 'Bank (+ tilts left)']);
-  o.yAxis = [{ type: 'value', name: 'Height (m)', scale: true }, { type: 'value', name: 'Bank (°)', scale: true, splitLine: { show: false }, axisLabel: { color: COLORS[4] }, axisLine: { show: false } }];
-  o.series = [ser('Height', c.position_m, c.z_m, { color: COLORS[0] }), ser('Bank (+ tilts left)', c.position_m, c.bank_deg, { color: COLORS[4], y: 1 })];
+  o.yAxis = [{ type: 'value', name: 'Height (m)', scale: true }, { type: 'value', name: 'Bank (°)', scale: true, splitLine: { show: false }, axisLabel: { color: bank }, axisLine: { show: false } }];
+  o.series = [ser('Height', c.position_m, c.z_m, { color: COLORS[0] }), ser('Bank (+ tilts left)', c.position_m, c.bank_deg, { color: bank, y: 1 })];
   return o;
 }
 

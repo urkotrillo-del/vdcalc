@@ -3,7 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from vdcalc.circuit import CircuitDataError, build_track, check_circuit, load_circuit_csv, load_track
+from vdcalc.circuit import (CircuitDataError, build_track, check_circuit, default_smoothing, load_circuit_csv, load_track,
+                            smoothing_choices)
 
 EXAMPLE = Path(__file__).parent.parent / "data" / "circuits" / "example_circuit.csv"
 
@@ -138,3 +139,23 @@ def test_a_last_point_that_repeats_the_first_one_is_dropped_with_a_warning():
     assert with_repeat.length == pytest.approx(without.length) and np.allclose(with_repeat.curvature, without.curvature)
     assert build_track(xr, yr, ds=2.0, start=len(xr) - 1).x[0] == pytest.approx(without.x[0])   # the repeat is the first point
     assert check_circuit(x, y) == []
+
+
+def test_the_default_smoothing_follows_the_distance_between_the_points_of_the_file():
+    c = load_circuit_csv(EXAMPLE)                                        # points every 5 m
+    assert default_smoothing(c["x"], c["y"]) == pytest.approx(10.0, abs=0.1)
+    assert load_track(EXAMPLE).smoothing == pytest.approx(10.0, abs=0.01)  # 5 points of 2 m
+    dense = circle(100.0, n=628)                                         # a point every metre
+    assert default_smoothing(*dense) == 6.0 and build_track(*dense).smoothing == pytest.approx(6.0, abs=0.01)
+    sparse = circle(100.0, n=78)                                         # a point every 8 m
+    assert default_smoothing(*sparse) == pytest.approx(16.1, abs=0.1)
+    assert build_track(*sparse, smooth_m=0.0).smoothing == pytest.approx(2.0, abs=0.01)   # one point: no smoothing
+
+
+def test_the_smoothing_choices_are_odd_windows_and_include_the_default():
+    c = load_circuit_csv(EXAMPLE)
+    length = load_track(EXAMPLE).length
+    ch = smoothing_choices(c["x"], c["y"], length, 2.0)
+    assert [round(m) for m in ch["options_m"]] == [2, 6, 10, 14, 18, 22] and round(ch["default_m"]) == 10
+    wide = smoothing_choices(*circle(400.0, n=100), 2 * np.pi * 400.0, 2.0)  # points every 25 m: default 50 m
+    assert round(wide["default_m"]) == 50 and round(wide["options_m"][-1]) == 50

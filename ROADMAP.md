@@ -36,10 +36,14 @@
   less than 0.01 s with a 0.5 s shift, so a better rule is not needed.
 - A note for the user on the hypotheses (quasi-steady-state, perfect driver, how a shift is simulated), on the start
   page.
+- Ways of driving an acceleration segment compared where they all have the same speed (the limit of a corner they all
+  reach), by time only: no estimate of the time to catch up.
+- Curvature smoothing: by default twice the distance between the points of the file (at least 6 m), and a slider on
+  the circuit page to change it. Height and bank of the circuit shown before calculating.
 
 ## Discarded
 - Single-screen layout, full g-g-v map, side-by-side two-car comparison, built-in competition circuits.
 - Friction ellipse chart of each axle: the g-g diagrams show the same coupling for the whole car, against speed.
-- A smoothing window of exactly `smooth_m` metres (with weights): the window stays an odd number of points, and the
-  default is 10 m (5 points with points every 2 m). Near 10 m each extra metre of window takes about 0.016 s off the
-  example lap, more than the error of the 2 m spacing (about 0.02 s against the converged value).
+- A smoothing window of exactly `smooth_m` metres (with weights): the window stays an odd number of points. On the
+  example circuit (10 m, 5 points with points every 2 m) each extra metre of window near 10 m takes about 0.016 s off
+  the lap, more than the error of the 2 m spacing (about 0.02 s against the converged value).

@@ -130,13 +130,33 @@ async function refreshCircuit() {
   $('circuit-info').innerHTML = r.ok
     ? `<b>${escapeHtml(S.circuitName)}</b> · ${c.x.length} points · length ${(r.length_m / 1000).toFixed(3)} km · height: ${c.z ? 'yes' : 'no'} · banking: ${c.bank_deg ? 'yes' : 'no'} · direction: ${c.reverse ? 'reversed' : 'as in the file'}`
     : '<b>This circuit cannot be used.</b>';
+  showSmoothing();
   drawCircuitData();
+}
+
+// Curvature smoothing: a slider over the windows the core offers; the default one is marked.
+const smoothLabel = (m, isDefault) => (m < 3 ? 'None' : `${Math.round(m)} m`) + (isDefault ? ' · default' : '');
+function smoothIndex(options, m) {
+  let best = 0;
+  options.forEach((o, i) => { if (Math.abs(o - m) < Math.abs(options[best] - m)) best = i; });
+  return best;
+}
+function showSmoothing() {
+  const r = S.preview, sl = $('smooth');
+  if (!r || !r.ok) { sl.disabled = true; $('smooth-out').textContent = ''; return; }
+  const o = r.smoothing.options_m, def = smoothIndex(o, r.smoothing.default_m), i = smoothIndex(o, r.smoothing.used_m);
+  sl.disabled = false; sl.max = o.length - 1; sl.value = i;
+  $('smooth-out').textContent = smoothLabel(o[i], i === def);
 }
 
 function drawCircuitData() {
   if (S.view !== 'circuit-data' || !S.circuit) return;
-  const c = S.circuit;
+  const c = S.circuit, p = S.preview;
   S.mapPick = drawMap($('map-data'), c.x, c.y, { start: c.start, dir: c.reverse ? -1 : 1 });
+  const show = !!(p && p.ok && (p.has_height || p.has_bank));     // height and bank along the lap, from the file
+  $('height-data').hidden = !show;
+  $('height-none').hidden = !(p && p.ok) || show;
+  if (show) chart('ch-height-data', alignAlong(lapHeightChart(p, true), p, true));
 }
 
 async function importCircuit(file) {
@@ -269,6 +289,15 @@ function wire() {
   $('btn-load-circuit').addEventListener('click', () => $('file-circuit').click());
   $('file-circuit').addEventListener('change', e => { if (e.target.files[0]) importCircuit(e.target.files[0]); e.target.value = ''; });
   $('btn-reverse').addEventListener('click', async () => { S.circuit.reverse = !S.circuit.reverse; await refreshCircuit(); markDirty(); });
+  $('smooth').addEventListener('input', () => {
+    const s = S.preview.smoothing, i = +$('smooth').value;
+    $('smooth-out').textContent = smoothLabel(s.options_m[i], i === smoothIndex(s.options_m, s.default_m));
+  });
+  $('smooth').addEventListener('change', async () => {
+    const s = S.preview.smoothing, i = +$('smooth').value;
+    S.circuit.smooth_m = i === smoothIndex(s.options_m, s.default_m) ? null : s.options_m[i];   // null: the default
+    await refreshCircuit(); markDirty();
+  });
   $('map-data').addEventListener('click', async e => {
     if (!S.mapPick) return;
     const r = e.target.getBoundingClientRect();

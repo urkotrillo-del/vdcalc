@@ -26,4 +26,3 @@ def key_figures(vehicle, env, lap: LapResult = None) -> dict:
         f["lap_max_lateral_g"] = float(np.abs(lap.lat_accel).max() / 9.81)
         f["lap_max_braking_g"] = float(-lap.long_accel.min() / 9.81)
     return f
-

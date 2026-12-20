@@ -121,6 +121,7 @@ def lap_summary(lap: LapResult) -> dict:
     t = lap.track
     return {
         "lap_time_s": lap.lap_time, "lap_time_text": format_laptime(lap.lap_time), "length_m": t.length, "ds_m": t.ds,
+        "smoothing_m": t.smoothing,
         "height_min_m": float(t.z.min()), "height_max_m": float(t.z.max()),
     }
 
