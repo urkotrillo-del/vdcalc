@@ -15,7 +15,7 @@ from .lateral import gg_envelope
 from .limits import accelerations
 from .loads import FLAT
 from .powertrain import rpm_from_speed
-from .straightline import performance_summary, speed_distance_profile, top_speed
+from .straightline import speed_distance_profile, top_speed
 from .units import format_laptime
 
 G0 = 9.81   # the unit "g" used for display
@@ -101,17 +101,18 @@ def gg_set(vehicle, env, speeds_kmh=None, n=41) -> dict:
         gear, _ = _best_gear(vehicle, env, np.array([s / 3.6]))
         rpm = float(rpm_from_speed(vehicle, s / 3.6, int(gear[0])))
         out.append({"speed_kmh": s, "gear": int(gear[0]) + 1, "rpm": rpm, "ay_g": ay / G0, "ax_accel_g": acc / G0, "ax_brake_g": brk / G0})
-    return {"speeds_kmh": list(speeds_kmh), "diagrams": out}
+    return {"diagrams": out}
 
 
 def performance_page(vehicle, env, profile_speed_kmh=200.0) -> dict:
-    """The test page: key figures, speed against distance for 0-V-0 runs, and the g-g diagrams."""
+    """The test page: what limits the top speed, speed against distance for 0-V-0 runs, and the g-g diagrams.
+    (Its key figures come with the others, from compare.key_figures.)"""
 
     def profile(v_peak):
         d, v, t = speed_distance_profile(vehicle, env, v_peak)
         return {"distance_m": d, "speed_ms": v, "time_s": t}
 
-    return {"key_figures": performance_summary(vehicle, env),
+    return {"top_speed_limited_by": top_speed(vehicle, env).limited_by,
             "profile_requested": profile(profile_speed_kmh / 3.6), "profile_max": profile(None),
             "gg": gg_set(vehicle, env)}
 
@@ -120,9 +121,6 @@ def lap_summary(lap: LapResult) -> dict:
     t = lap.track
     return {
         "lap_time_s": lap.lap_time, "lap_time_text": format_laptime(lap.lap_time), "length_m": t.length, "ds_m": t.ds,
-        "speed_min_kmh": float(lap.speed.min() * 3.6), "speed_max_kmh": float(lap.speed.max() * 3.6),
-        "speed_avg_kmh": float(t.length / lap.lap_time * 3.6),
-        "max_lateral_g": float(np.abs(lap.lat_accel).max() / G0), "max_braking_g": float(-lap.long_accel.min() / G0),
         "height_min_m": float(t.z.min()), "height_max_m": float(t.z.max()),
     }
 

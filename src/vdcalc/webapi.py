@@ -19,7 +19,8 @@ from .registry import GROUP_LABELS, REGISTRY, validate_torque_curve, validate_ve
 from .vehicle import VehicleDataError, parse_torque_curve_text, parse_vehicle_text, vehicle_from_dict
 from . import whatif as whatif_module
 
-CIRCUIT_PREVIEW_DS = 4.0
+LAP_DS = 2.0                  # [m] point spacing of the lap and of the 'what if' study (the same, so they agree)
+CIRCUIT_PREVIEW_DS = 4.0      # [m] coarser: the preview only draws the outline
 
 
 def _dump(obj) -> str:
@@ -97,7 +98,7 @@ def validate(vehicle_json: str, env_json: str) -> str:
     return _dump({"ok": not any(i.level == "error" for i in issues), "issues": _issue_list(issues)})
 
 
-def _track(circuit: dict, ds=2.0):
+def _track(circuit: dict, ds=LAP_DS):
     return build_track(circuit["x"], circuit["y"], circuit.get("z"), circuit.get("bank_deg"), ds=ds,
                        reverse=bool(circuit.get("reverse", False)), start=int(circuit.get("start", 0)))
 
@@ -154,8 +155,9 @@ def calculate_all(vehicle_json: str, env_json: str, circuit_json: str) -> str:
     return _dump(out)
 
 
-def whatif(vehicle_json: str, env_json: str, circuit_json: str, relative=None, progress=None, study_ds=3.0) -> str:
-    """The 'what if' study on the circuit. `progress(done, total)` is called after each lap. study_ds: point spacing."""
+def whatif(vehicle_json: str, env_json: str, circuit_json: str, relative=None, progress=None, study_ds=LAP_DS) -> str:
+    """The 'what if' study on the circuit. `progress(done, total)` is called after each lap. study_ds: point spacing
+    (by default the one of the lap, so the baseline of the study is the lap time shown)."""
     vehicle_data, env_data, circuit = json.loads(vehicle_json), json.loads(env_json), json.loads(circuit_json)
     try:
         vehicle, env = vehicle_from_dict(vehicle_data), environment_from_dict(env_data)

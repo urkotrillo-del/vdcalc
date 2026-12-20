@@ -24,7 +24,7 @@ def test_engine_curves(car):
     assert e["rpm"][0] == car.powertrain.torque_curve.rpm_min and e["rpm"][-1] == rev_limit(car)
     assert np.allclose(e["power_kw"], e["torque_nm"] * e["rpm"] * 2 * math.pi / 60 / 1000)
     assert e["peak_torque_nm"] == pytest.approx(e["torque_nm"].max()) and e["peak_power_kw"] == pytest.approx(e["power_kw"].max())
-    assert e["measured_at"] == "wheel_inertial"
+    assert np.array_equal(e["points_rpm"], car.powertrain.torque_curve.rpm)
 
 
 def test_peaks_are_limited_by_a_lower_rev_limit():
@@ -78,11 +78,10 @@ def test_tyre_curves(car, env):
     t = curves.tire_curves(car, env)
     assert t["static_load_n"]["front"] == pytest.approx(1138 * 9.81 * 0.53 / 2)
     assert np.allclose(t["front"]["mu_x"], 1.02) and np.allclose(t["front"]["mu_y"], 0.89)    # constant friction: flat lines
-    assert np.allclose(t["front"]["fx_max_n"], 1.02 * t["front"]["load_n"])
     loaded = build({"tires.mode": "load_dependent", "tires.front": {"mu_x0": 1.5, "c_x": 0.12, "mu_y0": 1.3, "c_y": 0.1},
                     "tires.rear": {"mu_x0": 1.6, "c_x": 0.10, "mu_y0": 1.35, "c_y": 0.1}})
     tl = curves.tire_curves(loaded, env)
     assert np.all(np.diff(tl["front"]["mu_x"]) < 0) and tl["front"]["mu_x"][0] == pytest.approx(1.5)
-    assert np.all(np.diff(tl["front"]["fx_max_n"][:25]) > 0)                                  # the force still grows with the load
+    assert np.all(np.diff((tl["front"]["mu_x"] * tl["front"]["load_n"])[:25]) > 0)           # the force still grows with the load
     assert tl["front"]["mu_y"][10] == pytest.approx(1.3 - 0.1 * tl["front"]["load_n"][10] / 1000)
 

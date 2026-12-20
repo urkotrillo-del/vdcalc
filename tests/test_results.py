@@ -1,5 +1,4 @@
 import json
-import math
 from pathlib import Path
 
 import numpy as np
@@ -31,10 +30,11 @@ def test_vehicle_page(car, env):
 
 def test_gg_set_has_one_diagram_per_speed_in_g(car, env):
     g = gg_set(car, env)
-    assert g["speeds_kmh"][0] == 10 and len(g["diagrams"]) == len(g["speeds_kmh"]) >= 20
+    speeds = [d["speed_kmh"] for d in g["diagrams"]]
+    assert speeds[0] == 10 and len(speeds) >= 20
     d = next(x for x in g["diagrams"] if x["speed_kmh"] >= 20)
     assert max(d["ay_g"]) == pytest.approx(0.89, abs=0.02) and max(d["ax_brake_g"]) > 0.95
-    assert gg_set(car, env, speeds_kmh=[50, 100])["speeds_kmh"] == [50, 100]
+    assert [d["speed_kmh"] for d in gg_set(car, env, speeds_kmh=[50, 100])["diagrams"]] == [50, 100]
 
 
 def test_gg_speed_grid_is_denser_at_low_speed_and_brackets_every_gear_change(car, env):
@@ -81,5 +81,5 @@ def test_circuit_page_on_the_example_circuit(car, env):
 def test_lap_summary(car, env):
     lap = solve_lap(car, env, build_track(*stadium_points(500.0, 60.0), ds=3.0))
     s = lap_summary(lap)
-    assert s["speed_min_kmh"] < s["speed_avg_kmh"] < s["speed_max_kmh"] and s["length_m"] == pytest.approx(lap.track.length)
-    assert math.isfinite(s["max_lateral_g"]) and s["max_braking_g"] > 0.5
+    assert s["lap_time_s"] == lap.lap_time and s["length_m"] == pytest.approx(lap.track.length)
+    assert s["height_min_m"] <= s["height_max_m"] and s["lap_time_text"].startswith(f"{int(lap.lap_time // 60)}:")

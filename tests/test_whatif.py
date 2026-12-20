@@ -36,9 +36,9 @@ def test_every_effect_has_the_right_sign(study):
 def test_rows_are_sorted_by_importance_and_consistent(study):
     sizes = [max(abs(r["delta_minus_s"]), abs(r["delta_plus_s"])) for r in study["rows"]]
     assert sizes == sorted(sizes, reverse=True)
+    size = {v.key: v.relative for v in DEFAULT_VARIATIONS}
     for r in study["rows"]:
-        assert r["effect_per_percent_s"] == pytest.approx((r["lap_time_plus_s"] - r["lap_time_minus_s"]) / (2 * r["relative"] * 100))
-        assert r["delta_plus_s"] == pytest.approx(r["lap_time_plus_s"] - study["baseline_lap_time_s"])
+        assert r["effect_per_percent_s"] == pytest.approx((r["delta_plus_s"] - r["delta_minus_s"]) / (2 * size[r["key"]] * 100))
 
 
 def test_downforce_is_studied_only_when_the_car_has_some(study, track, env):
@@ -73,8 +73,9 @@ def test_a_variation_that_makes_the_data_invalid_is_skipped(car, env, track):
 def test_the_size_of_the_change_can_be_set(car, env, track):
     small = run_study(car, env, track, variations=[DEFAULT_VARIATIONS[0]], relative=0.02)
     large = run_study(car, env, track, variations=[DEFAULT_VARIATIONS[0]], relative=0.10)
-    assert small["rows"][0]["relative"] == 0.02
     assert abs(large["rows"][0]["delta_plus_s"]) > 3 * abs(small["rows"][0]["delta_plus_s"])
+    r = small["rows"][0]
+    assert r["effect_per_percent_s"] == pytest.approx((r["delta_plus_s"] - r["delta_minus_s"]) / (2 * 0.02 * 100))
 
 
 def test_the_study_does_not_modify_the_vehicle(car, env, track):

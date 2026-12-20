@@ -119,7 +119,7 @@ function renderPerfRes(res, ref) {
   document.getElementById('fig-acc').innerHTML = figuresTable(['time_0_60_mph', 'time_0_100_kmh', 'time_0_200_kmh', 'time_0_top'], kf, rk);
   document.getElementById('fig-brk').innerHTML = figuresTable(['distance_100_0_kmh', 'distance_200_0_kmh', 'distance_top_0'], kf, rk);
   document.getElementById('fig-run').innerHTML = figuresTable(['time_0_100_0', 'distance_0_100_0', 'time_0_200_0', 'distance_0_200_0', 'time_0_top_0', 'distance_0_top_0'], kf, rk);
-  document.getElementById('perf-note').innerHTML = `Top speed <b>${Math.round(kf.top_speed_kmh)} km/h</b>, limited by ${p.key_figures.top_speed_limited_by.replace('_', ' ')}. The runs to the top speed stop at 98 % of it.`;
+  document.getElementById('perf-note').innerHTML = `Top speed <b>${Math.round(kf.top_speed_kmh)} km/h</b>, limited by ${p.top_speed_limited_by.replace('_', ' ')}. The runs to the top speed stop at 98 % of it.`;
   chart('ch-profile', tidy(profileChart(p, rp), 'DISTANCE (m)', { legend: false }));
   chart('ch-forces', tidy(forcesChart(res.vehicle, ref && ref.vehicle ? ref.vehicle : null, kf.top_speed_kmh), 'VEHICLE SPEED (km/h)', { legend: false, right: 28 }));
   const slider = document.getElementById('gg-speed');

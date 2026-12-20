@@ -42,7 +42,6 @@ def engine_curves(vehicle, n=200) -> dict:
     return {
         "rpm": rpm, "torque_nm": torque, "power_kw": power,
         "points_rpm": curve.rpm, "points_torque_nm": curve.torque_nm,
-        "measured_at": curve.measured_at,
         "peak_torque_nm": float(np.max(torque)), "peak_power_kw": float(np.max(power)),
     }
 
@@ -120,7 +119,7 @@ def tire_curves(vehicle, env, n=60) -> dict:
     for axle, tire in (("front", t.front), ("rear", t.rear)):
         mu_x = np.maximum(tire.mu_x0 - tire.c_x * loads / 1000.0, 0.0)
         mu_y = np.maximum(tire.mu_y0 - tire.c_y * loads / 1000.0, 0.0)
-        out[axle] = {"load_n": loads, "mu_x": mu_x, "mu_y": mu_y, "fx_max_n": mu_x * loads, "fy_max_n": mu_y * loads}
+        out[axle] = {"load_n": loads, "mu_x": mu_x, "mu_y": mu_y}
     out["mode"] = t.mode
     return out
 

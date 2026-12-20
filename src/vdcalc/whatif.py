@@ -114,8 +114,7 @@ def run_study(vehicle, env, track, variations=None, relative=None, progress=None
             skipped.append({"key": var.key, "label": var.label, "reason": failure})
             continue
         d_minus, d_plus = times["minus"] - baseline, times["plus"] - baseline
-        rows.append({"key": var.key, "label": var.label, "relative": size, "lap_time_minus_s": times["minus"],
-                     "lap_time_plus_s": times["plus"], "delta_minus_s": d_minus, "delta_plus_s": d_plus,
-                     "effect_per_percent_s": (times["plus"] - times["minus"]) / (2.0 * size * 100.0)})
+        rows.append({"key": var.key, "label": var.label, "delta_minus_s": d_minus, "delta_plus_s": d_plus,
+                     "effect_per_percent_s": (d_plus - d_minus) / (2.0 * size * 100.0)})
     rows.sort(key=lambda r: -max(abs(r["delta_minus_s"]), abs(r["delta_plus_s"])))
     return {"baseline_lap_time_s": baseline, "rows": rows, "skipped": skipped}
