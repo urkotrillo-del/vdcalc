@@ -22,7 +22,7 @@ class Conditions:
     """Local road condition. The default is a flat, straight road.
 
     slope: road angle [rad], positive uphill.
-    vertical_curvature: d(slope)/ds [1/m]. Positive in a compression (dip), negative over a crest.
+    vertical_curvature: curvature of the height profile [1/m]. Positive in a compression (dip), negative over a crest.
     Both may be NumPy arrays (one value per point) as long as the speed has a compatible shape.
     """
     slope: float = 0.0

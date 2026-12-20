@@ -85,11 +85,6 @@ def test_environment_changes_the_lap(circuit):
     assert a["circuit"]["summary"]["lap_time_s"] != b["circuit"]["summary"]["lap_time_s"]
 
 
-def test_difference():
-    r = json.loads(webapi.difference('{"a": 10.0, "b": null}', '{"a": 11.0, "b": 2.0}'))
-    assert r["a"]["delta"] == pytest.approx(1.0) and r["a"]["delta_pct"] == pytest.approx(10.0) and r["b"]["delta"] is None
-
-
 def test_whatif_reports_progress(circuit):
     calls = []
     r = json.loads(webapi.whatif(CAR, "{}", json.dumps(circuit), relative=0.05, progress=lambda d, t: calls.append((d, t)),

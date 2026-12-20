@@ -29,6 +29,10 @@ class Param:
     choices: tuple = ()
     optional: bool = False                # may be absent (None)
     visible_if: Optional[tuple] = None    # (other_key, (values,...)): shown only when the other key has one of them
+    notes: tuple = ()                     # ((choice, text), ...): a note shown while that choice is selected
+
+    def note(self, choice) -> Optional[str]:
+        return dict(self.notes).get(choice)
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,10 @@ class Issue:
     key: str
     message: str
 
+
+INERTIAL_DYNO_NOTE = ("An inertial dyno already subtracts part of the rotating inertia, measured at the sweep "
+                      "acceleration. The model also applies the inertia of each gear, so the drive force may be "
+                      "slightly underestimated (a few per cent in the highest gears).")
 
 GROUP_LABELS = {
     "general": "General",
@@ -103,13 +111,14 @@ REGISTRY = [
     Param("general.lltd_front", "Front lateral load transfer share (optional)", "-", "float", optional=True,
           min=0.0, max=1.0, typical=(0.4, 0.75),
           help="Fraction of the lateral load transfer carried by the front axle. Optional: if left empty, the "
-               "front static weight fraction is used and results that depend on it are marked as estimated."),
+               "front static weight fraction is used."),
     # --- powertrain ------------------------------------------------------------------------------
     Param("powertrain.curve_measured_at", "Torque curve measured at", "-", "choice",
           choices=("crank", "wheel_brake", "wheel_inertial"),
           help="Where the torque curve was measured. crank: engine dyno (losses are applied by the model). "
                "wheel_brake: chassis dyno at steady speeds (losses already included). wheel_inertial: chassis dyno "
-               "that accelerates a roller (losses included, and part of the inertia too)."),
+               "that accelerates a roller (losses included, and part of the inertia too).",
+          notes=(("wheel_inertial", INERTIAL_DYNO_NOTE),)),
     Param("powertrain.gear_ratios", "Gear ratios", "-", "float_list", min=0.05, max=30.0,
           help="Gear ratios from first to last gear. One value for a direct-drive or single-speed car."),
     Param("powertrain.final_drive", "Final drive ratio", "-", "float", min=0.5, max=15.0, typical=(2.0, 6.5),
@@ -163,10 +172,6 @@ REGISTRY = [
 ]
 
 PARAMS = {p.key: p for p in REGISTRY}
-
-
-def params_in(group: str) -> list:
-    return [p for p in REGISTRY if p.key.split(".")[0] == group]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -288,11 +293,9 @@ def validate_vehicle_dict(data: dict) -> list:
     if any(b >= a for a, b in zip(ratios, ratios[1:])):
         issues.append(Issue("warning", "powertrain.gear_ratios", "Gear ratios are not strictly decreasing from first to last gear."))
     curve = get_path(data, "powertrain.torque_curve")
-    if g("powertrain.curve_measured_at") == "wheel_inertial":
-        issues.append(Issue("warning", "powertrain.curve_measured_at",
-                            "An inertial dyno already subtracts part of the rotating inertia, measured at the sweep "
-                            "acceleration. The model also applies the inertia of each gear, so the drive force may be "
-                            "slightly underestimated (a few per cent in the highest gears)."))
+    note = PARAMS["powertrain.curve_measured_at"].note(g("powertrain.curve_measured_at"))
+    if note:
+        issues.append(Issue("warning", "powertrain.curve_measured_at", note))
     mass, h, L = g("general.mass_kg"), g("general.cg_height_m"), g("general.wheelbase_m")
     if h > 0.6 * L:
         issues.append(Issue("warning", "general.cg_height_m", "Centre of gravity height is very large compared with the wheelbase."))

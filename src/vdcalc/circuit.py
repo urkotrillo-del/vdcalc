@@ -5,7 +5,8 @@ File format (CSV, comment lines start with #):  x_m, y_m [, z_m [, bank_deg]]
   - z_m: height in metres (optional, 0 if absent).
   - bank_deg: lateral inclination of the road in degrees (optional, 0 if absent). Positive: the road tilts to the
     LEFT of the direction of travel (the left side is lower), so it helps left turns and opposes right turns.
-The line is closed: the last point connects with the first one. Do not repeat the first point at the end.
+The line is closed: the last point connects with the first one. If the file repeats the first point at the end, that
+last point is ignored (with a warning).
 
 The distance s is measured along the horizontal projection of the line. With road slopes below 10 % the difference
 with the real road length is under 0.5 %, which is neglected (declared simplification).
@@ -18,6 +19,11 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 
 from .registry import Issue
+
+SMOOTH_M = 10.0               # [m] default length over which the curvature is averaged (see build_track)
+# Below this curvature [1/m] (radius over 10 km) a stretch of road is a straight: there is no turn, so no lateral demand
+# and no bank that helps or opposes it.
+STRAIGHT_CURVATURE = 1e-4
 
 
 class CircuitDataError(ValueError):
@@ -34,7 +40,7 @@ class Track:
     z: np.ndarray                   # height [m]
     curvature: np.ndarray           # signed horizontal curvature [1/m]; positive = turning left
     slope: np.ndarray               # road angle [rad]; positive uphill
-    vertical_curvature: np.ndarray  # d(slope)/ds [1/m]; negative over a crest, positive in a compression
+    vertical_curvature: np.ndarray  # curvature of the height profile [1/m]; negative over a crest, positive in a compression
     bank: np.ndarray                # bank angle [rad]; positive = road tilts left
     length: float                   # total length [m]
 
@@ -46,8 +52,8 @@ class Track:
     def effective_bank(self) -> np.ndarray:
         """Bank as seen by the turn: positive when it helps the turn (inside lower), whichever the direction.
 
-        Zero on straights (curvature below 1e-4 1/m), where the direction of the turn is not defined."""
-        return np.where(np.abs(self.curvature) < 1e-4, 0.0, self.bank * np.sign(self.curvature))
+        Zero on straights (curvature below STRAIGHT_CURVATURE), where the direction of the turn is not defined."""
+        return np.where(np.abs(self.curvature) < STRAIGHT_CURVATURE, 0.0, self.bank * np.sign(self.curvature))
 
 
 def _moving_average(values: np.ndarray, width: int) -> np.ndarray:
@@ -85,14 +91,27 @@ def load_circuit_csv(path) -> dict:
         return parse_circuit_text(f.read())
 
 
+def _repeats_first(x, y) -> bool:
+    """True when the last point is (practically) the first one again: the file closes the line itself."""
+    if len(x) < 3:
+        return False
+    median = float(np.median(np.hypot(np.diff(x), np.diff(y))))
+    return float(np.hypot(x[-1] - x[0], y[-1] - y[0])) < 0.01 * median
+
+
 def check_circuit(x, y, z=None, bank_deg=None) -> list:
     """Problems found in the raw points: errors block the use of the circuit, warnings do not."""
     issues = []
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-    if len(x) < 12:
-        return [Issue("error", "points", "A circuit needs at least 12 points.")]
     if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
         return [Issue("error", "points", "The coordinates contain values that are not numbers.")]
+    if _repeats_first(x, y):
+        issues.append(Issue("warning", "points", "The last point repeats the first one: it is ignored (the line closes by itself)."))
+        x, y = x[:-1], y[:-1]
+        z = None if z is None else z[:-1]
+        bank_deg = None if bank_deg is None else bank_deg[:-1]
+    if len(x) < 12:
+        return [Issue("error", "points", "A circuit needs at least 12 points.")]
     gaps = np.hypot(np.diff(np.append(x, x[0])), np.diff(np.append(y, y[0])))
     median = float(np.median(gaps))
     if median <= 0 or np.any(gaps[:-1] < 1e-6):
@@ -108,14 +127,16 @@ def check_circuit(x, y, z=None, bank_deg=None) -> list:
     return issues
 
 
-def build_track(x, y, z=None, bank_deg=None, ds=2.0, reverse=False, start=0, smooth_m=8.0) -> Track:
+def build_track(x, y, z=None, bank_deg=None, ds=2.0, reverse=False, start=0, smooth_m=SMOOTH_M) -> Track:
     """Builds the table of the circuit with points every `ds` metres.
 
     reverse: drive the circuit the other way round (the bank is relative to the direction of travel, so its sign flips).
     start: index of the point that becomes the finish line (applied before reversing).
-    smooth_m: the curvature (horizontal and vertical) is averaged over this distance [m]. A car does not respond to
-    curvature peaks narrower than a few metres, and the spline through the points overshoots where a straight meets
-    an arc (and amplifies the noise of measured data). 0 disables the averaging.
+    smooth_m: the curvature (horizontal and vertical) is averaged over this distance [m], rounded to an odd number of
+    points (5 points = 10 m with points every 2 m). A car does not respond to curvature peaks narrower than a few
+    metres, and the spline through the points overshoots where a straight meets an arc (and amplifies the noise of
+    measured data). 0 disables the averaging.
+    A last point that repeats the first one is dropped (check_circuit warns about it).
     """
     issues = check_circuit(x, y, z, bank_deg)
     if any(i.level == "error" for i in issues):
@@ -124,6 +145,10 @@ def build_track(x, y, z=None, bank_deg=None, ds=2.0, reverse=False, start=0, smo
     n = len(x)
     z = np.zeros(n) if z is None else np.asarray(z, dtype=float)
     bank = np.zeros(n) if bank_deg is None else np.asarray(bank_deg, dtype=float)
+    if _repeats_first(x, y):
+        x, y, z, bank = x[:-1], y[:-1], z[:-1], bank[:-1]
+        n -= 1
+        start %= n
     idx = (np.arange(n) + start) % n
     x, y, z, bank = x[idx], y[idx], z[idx], bank[idx]
     if reverse:
@@ -148,7 +173,8 @@ def build_track(x, y, z=None, bank_deg=None, ds=2.0, reverse=False, start=0, smo
     h1 = np.hypot(d1[:, 0], d1[:, 1])
     curvature = (d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / h1**3
     dz_ds = d1[:, 2] / h1
-    # vertical curvature: derivative of the slope along s (central difference, the loop is periodic)
+    # vertical curvature: curvature of the height profile, (dp/ds) / (1 + p^2)^(3/2) with p = dz/ds
+    # (central difference, the loop is periodic)
     step = length / m
     kv = (np.roll(dz_ds, -1) - np.roll(dz_ds, 1)) / (2.0 * step) / (1.0 + dz_ds**2) ** 1.5
     width = max(int(round(smooth_m / step)), 1)
@@ -162,7 +188,7 @@ def build_track(x, y, z=None, bank_deg=None, ds=2.0, reverse=False, start=0, smo
                  vertical_curvature=kv, bank=bank_rad, length=length)
 
 
-def load_track(path, ds=2.0, reverse=False, start=0, smooth_m=8.0) -> Track:
+def load_track(path, ds=2.0, reverse=False, start=0, smooth_m=SMOOTH_M) -> Track:
     data = load_circuit_csv(path)
     return build_track(data["x"], data["y"], data["z"], data["bank_deg"], ds=ds, reverse=reverse, start=start,
                        smooth_m=smooth_m)

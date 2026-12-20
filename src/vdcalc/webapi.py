@@ -54,7 +54,7 @@ def registry() -> str:
                 continue
             params.append({"key": p.key, "label": p.label, "unit": p.unit, "kind": p.kind, "help": p.help,
                            "default": p.default, "min": p.min, "max": p.max, "typical": p.typical,
-                           "choices": list(p.choices), "optional": p.optional,
+                           "choices": list(p.choices), "optional": p.optional, "notes": dict(p.notes),
                            "visible_if": None if p.visible_if is None else [p.visible_if[0], list(p.visible_if[1])]})
         groups.append({"group": group, "label": label, "params": params})
     return _dump({"groups": groups})
@@ -111,7 +111,7 @@ def circuit_preview(circuit_json: str) -> str:
         return _dump({"ok": False, "issues": _issues_of(e)})
     issues = check_circuit(circuit["x"], circuit["y"], circuit.get("z"), circuit.get("bank_deg"))
     return _dump({"ok": True, "issues": _issue_list(issues), "x_m": track.x, "y_m": track.y, "length_m": track.length,
-                  "z_m": track.z, "n_points": len(circuit["x"])})
+                  "z_m": track.z})
 
 
 # ---------------------------------------------------------------------------------------------
@@ -152,11 +152,6 @@ def calculate_all(vehicle_json: str, env_json: str, circuit_json: str) -> str:
         out["circuit_error"] = _failure(f"The lap could not be computed: {e}")["issues"]
     out["key_figures"] = compare.key_figures(vehicle, env, lap)
     return _dump(out)
-
-
-def difference(reference_json: str, current_json: str) -> str:
-    """Differences between two flat dictionaries of key figures."""
-    return _dump(compare.difference(json.loads(reference_json), json.loads(current_json)))
 
 
 def whatif(vehicle_json: str, env_json: str, circuit_json: str, relative=None, progress=None, study_ds=3.0) -> str:

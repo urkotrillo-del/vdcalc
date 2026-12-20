@@ -1,7 +1,7 @@
 """Anchor test against the numbers of the first project (the Mazda MX-5 simulator).
 
-It needs the real torque curve of that project: copy `mx5_nd2_torque_curve.csv` to `tests/data/`. Without the
-file the test is skipped. With it, the new core must reproduce the old results (0-60 mph 6.06 s, 70-0 mph 48.77 m).
+It uses the real torque curve of that project (`tests/data/mx5_nd2_torque_curve.csv`): the new core must reproduce
+the old results (0-60 mph 6.06 s, 70-0 mph 48.77 m). If the file were missing, the test would be skipped.
 """
 from pathlib import Path
 

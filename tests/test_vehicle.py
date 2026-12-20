@@ -83,3 +83,14 @@ def test_empty_torque_curve_csv_is_rejected(tmp_path):
     path.write_text("# nothing here\n")
     with pytest.raises(VehicleDataError):
         load_torque_curve_csv(path)
+
+
+def test_an_aero_balance_left_empty_still_follows_the_weight_after_a_roundtrip():
+    data = example_dict()
+    assert data["aero"].get("front_fraction") is None
+    again = vehicle_to_dict(vehicle_from_dict(data))
+    assert again["aero"]["front_fraction"] is None                 # it is still "the same as the weight"
+    again["general"]["front_weight_fraction"] = 0.6
+    assert vehicle_from_dict(again).aero.front_fraction == 0.6
+    data["aero"]["front_fraction"] = 0.4
+    assert vehicle_to_dict(vehicle_from_dict(data))["aero"]["front_fraction"] == 0.4

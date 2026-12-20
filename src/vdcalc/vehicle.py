@@ -77,6 +77,7 @@ class Aero:
     cl: float
     frontal_area_m2: float
     front_fraction: float        # resolved: never None
+    follows_weight: bool = False # True when no balance was given: it is the front weight fraction, and moves with it
 
 
 @dataclass(frozen=True)
@@ -130,7 +131,8 @@ def vehicle_from_dict(data: dict) -> Vehicle:
         tires=Tires(float(v("tires.wheel_radius_m")), float(v("tires.rolling_coefficient")), mode,
                     _axle(data, "front", mode), _axle(data, "rear", mode)),
         aero=Aero(float(v("aero.cd")), float(v("aero.cl")), float(v("aero.frontal_area_m2")),
-                  front_weight if v("aero.front_fraction") is None else float(v("aero.front_fraction"))),
+                  front_weight if v("aero.front_fraction") is None else float(v("aero.front_fraction")),
+                  v("aero.front_fraction") is None),
     )
 
 
@@ -149,7 +151,8 @@ def vehicle_to_dict(vehicle: Vehicle) -> dict:
         ("powertrain.engine_inertia_kgm2", pt.engine_inertia_kgm2), ("powertrain.wheels_inertia_kgm2", pt.wheels_inertia_kgm2),
         ("powertrain.shift_time_s", pt.shift_time_s), ("powertrain.rev_limit_rpm", pt.rev_limit_rpm),
         ("tires.wheel_radius_m", t.wheel_radius_m), ("tires.rolling_coefficient", t.rolling_coefficient), ("tires.mode", t.mode),
-        ("aero.cd", a.cd), ("aero.cl", a.cl), ("aero.frontal_area_m2", a.frontal_area_m2), ("aero.front_fraction", a.front_fraction),
+        ("aero.cd", a.cd), ("aero.cl", a.cl), ("aero.frontal_area_m2", a.frontal_area_m2),
+        ("aero.front_fraction", None if a.follows_weight else a.front_fraction),
     ):
         set_path(data, key, value)
     set_path(data, "powertrain.torque_curve", {"rpm": [float(x) for x in pt.torque_curve.rpm],

@@ -1,6 +1,12 @@
-# Roadmap (parked ideas, not in scope for the first version)
+# Roadmap
 
-## Next
+## Pending (decided, not done)
+- Speed during a gear shift: the car decelerates (drag) instead of keeping a constant speed; the shifting distance is
+  then longer, and there is a minimum distance below which shifting is worse than staying at the cut.
+- A free gear change while holding the cornering speed (a plateau of the speed limit inside a rise): today the same
+  gear continues.
+
+## Ideas (parked)
 - Circuit data quality check: measure the curvature noise when a circuit is loaded and warn (or suggest smoothing).
   Noisy centre lines can cost several per cent of lap time without any visible sign.
 - Pacejka tyre model, imported from a tyre file (format to be studied; the user supplies their own coefficients).
@@ -12,19 +18,28 @@
 - Export of pages as images or reports, and of chart data as tables.
 - Optimiser (e.g. final drive or brake bias that minimises lap time).
 - Force-versus-slip chart (needs a Pacejka tyre).
-- User-configurable "what if" parameters and percentages.
+- User-configurable "what if" parameters and percentages (the page already has the place for the size).
 - Several cars open at once, drawn in different colours.
 
 ## Much later
 - Upload telemetry or a real lap to overlay on the simulated one; mobile app to record it.
 - Differential model.
 
+## Done
+- Gear selection in the lap (v2): the lap works by acceleration segments. Where the speed limit rises the car starts
+  in the gear that accelerates best, or in one of the next two, and upshifts (constant speed during the shift) at the
+  rev limit or earlier, as soon as the next gear accelerates more (the crossing of the acceleration curves, as in the
+  straight-line run). The start gear and shift rule with the least time at the end of the segment are kept. Braking
+  and holding the cornering speed have no gear (grey in the charts).
+- Shift point at the crossing of the acceleration curves. It only matters for cars with a falling torque curve (the
+  example car shifts at the rev limit either way). Moving the point away from the crossing changes the lap time by
+  less than 0.01 s with a 0.5 s shift, so a better rule is not needed.
+- A note for the user on the hypotheses (quasi-steady-state, perfect driver, how a shift is simulated), on the start
+  page.
+
 ## Discarded
 - Single-screen layout, full g-g-v map, side-by-side two-car comparison, built-in competition circuits.
-
-- Gear selection: DONE (v2). The lap works by acceleration segments: where the speed limit rises the car starts in the gear that accelerates best, or in one of the next two, upshifts (constant speed during the shift) at the rev limit or earlier, as soon as the next gear accelerates more (the crossing of the acceleration curves, as in the straight-line run), and the start gear and shift rule with the least time at the end of the segment are kept. Braking and holding the cornering speed have no gear (grey in the charts). TODO: user-facing info text (quasi-steady-state: no body roll/pitch, a real driver would not make such short shifts).
-- Lap algorithm, next steps (decided, not done):
-  - Shift point: DONE as the crossing of the acceleration curves (it only matters for cars with a falling torque curve; the example car shifts at the rev limit either way). Moving the point away from the crossing changes the lap time by less than 0.01 s with a 0.5 s shift, so a better rule is not needed for now.
-  - Speed during the shift: the car decelerates (drag) instead of keeping a constant speed; the shifting distance is then longer and there is a minimum distance below which shifting is worse than staying at the cut.
-  - A free gear change while holding the cornering speed (plateau of the speed limit inside a rise): today the same gear continues.
-  - The curvature smoothing window changes with the spacing (the width is forced to an odd number of samples: 12, 10, 9 and 8.5 m for 4, 2, 1 and 0.5 m). It moves the lap time by about 0.005 s; make it exactly `smooth_m` with weights.
+- Friction ellipse chart of each axle: the g-g diagrams show the same coupling for the whole car, against speed.
+- A smoothing window of exactly `smooth_m` metres (with weights): the window stays an odd number of points, and the
+  default is 10 m (5 points with points every 2 m). Near 10 m each extra metre of window takes about 0.016 s off the
+  example lap, more than the error of the 2 m spacing (about 0.02 s against the converged value).

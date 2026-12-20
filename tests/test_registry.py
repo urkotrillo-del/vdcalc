@@ -1,11 +1,9 @@
-import copy
-
 import pytest
 
 from conftest import example_dict
 from vdcalc.environment import EnvironmentDataError, environment_from_dict, validate_environment_dict
-from vdcalc.registry import (GROUP_LABELS, PARAMS, REGISTRY, default_environment, get_path, is_visible, params_in, set_path,
-                             validate_params, validate_torque_curve, validate_vehicle_dict)
+from vdcalc.registry import (GROUP_LABELS, PARAMS, REGISTRY, default_environment, get_path, is_visible, set_path,
+                             validate_torque_curve, validate_vehicle_dict)
 
 
 def errors(issues):
@@ -32,7 +30,7 @@ def test_visibility_rules_point_to_existing_parameters():
 
 def test_every_group_has_parameters():
     for group in GROUP_LABELS:
-        assert params_in(group)
+        assert any(p.key.split(".")[0] == group for p in REGISTRY)
 
 
 def test_example_car_has_no_errors_and_only_the_inertial_dyno_warning():

@@ -25,9 +25,8 @@ def test_to_jsonable():
 
 def test_vehicle_page(car, env):
     p = vehicle_page(car, env)
-    assert set(p) == {"drawing", "engine", "gears", "forces", "tyres", "ellipse_front", "ellipse_rear", "key_figures"}
+    assert set(p) == {"drawing", "engine", "gears", "forces", "tyres"}
     dumps(p)
-    assert p["key_figures"]["0_100_kmh"]["time_s"] > 0
 
 
 def test_gg_set_has_one_diagram_per_speed_in_g(car, env):
@@ -47,7 +46,7 @@ def test_gg_speed_grid_is_denser_at_low_speed_and_brackets_every_gear_change(car
     g = gg_set(car, env)
     gears = [d["gear"] for d in g["diagrams"]]
     changes = [i for i in range(len(gears) - 1) if gears[i] != gears[i + 1]]
-    assert len(changes) == len(set(g["straight"]["gear"])) - 1                 # one change per gear passed
+    assert len(changes) == len(set(gears)) - 1 >= 3                            # one change per gear passed
     for i in changes:                                                           # the pair around a change is close together
         assert g["diagrams"][i + 1]["speed_kmh"] - g["diagrams"][i]["speed_kmh"] < 1.0
         assert g["diagrams"][i + 1]["ax_accel_g"][len(g["diagrams"][i]["ay_g"]) // 2] < g["diagrams"][i]["ax_accel_g"][len(g["diagrams"][i]["ay_g"]) // 2]
@@ -58,8 +57,8 @@ def test_performance_page(car, env):
     dumps(p)
     for key in ("profile_requested", "profile_max"):
         assert p[key]["speed_ms"][0] == 0.0 and p[key]["speed_ms"][-1] == pytest.approx(0.0, abs=1e-9)
-    assert p["profile_requested"]["peak_speed_ms"] == pytest.approx(200 / 3.6)
-    assert p["profile_max"]["peak_speed_ms"] > p["profile_requested"]["peak_speed_ms"]
+    assert max(p["profile_requested"]["speed_ms"]) == pytest.approx(200 / 3.6)
+    assert max(p["profile_max"]["speed_ms"]) > max(p["profile_requested"]["speed_ms"])
     assert p["profile_max"]["distance_m"][-1] > p["profile_requested"]["distance_m"][-1]
 
 
@@ -73,7 +72,7 @@ def test_circuit_page_on_the_example_circuit(car, env):
     assert p["summary"]["lap_time_text"].count(":") == 1 and 100 < p["summary"]["lap_time_s"] < 170
     driven = [g for g in p["gear"] if g is not None]                           # None: off the throttle, no gear
     assert len(driven) > 0.3 * n and min(driven) >= 1 and max(driven) <= 6
-    assert abs(p["start_heading_rad"]) < 0.05                                           # the example starts heading east
+    assert abs(p["y_m"][1] - p["y_m"][0]) < 0.05 * (p["x_m"][1] - p["x_m"][0])           # the example starts heading east
     limit = np.array([np.nan if v is None else v for v in p["limit_kmh"]])
     assert np.isnan(limit).sum() > 0.4 * n and np.nanmin(limit) < 100                    # straights have no limit, corners do
     assert np.all(np.array(p["speed_kmh"])[~np.isnan(limit)] <= limit[~np.isnan(limit)] + 1e-6)

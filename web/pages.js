@@ -40,7 +40,7 @@ function figuresTable(keys, cur, ref, pre = {}) {
         const d = v - r, pct = r !== 0 ? 100 * d / r : null;
         const small = Math.abs(d) < 0.5 * Math.pow(10, -f.d);
         const cls = small ? '' : ((d < 0) === (f.better === 'low') ? 'good' : 'bad');
-        h += `<td>${fmtVal(f, r)} ${f.unit}</td><td class="${cls}">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(f.d + (f.lap ? 0 : 0))} ${f.lap ? 's' : f.unit}</td><td class="${cls}">${pct === null ? '–' : (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1)}</td>`;
+        h += `<td>${fmtVal(f, r)} ${f.unit}</td><td class="${cls}">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(f.d)} ${f.lap ? 's' : f.unit}</td><td class="${cls}">${pct === null ? '–' : (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1)}</td>`;
       }
     }
     h += '</tr>';
@@ -113,11 +113,6 @@ function renderPerfRes(res, ref) {
   body.hidden = bad;
   if (bad) return;
   const p = res.performance, rp = ref && ref.performance ? ref.performance : null;
-  if (!p.gg.straight) {                               // the page is newer than the Python part it received
-    msg.innerHTML = '<b>The Python part of the program is out of date.</b><div class="small">Reload the page. If you start the server with <code>python scripts/serve.py</code> it is rebuilt on every reload.</div>';
-    body.hidden = true;
-    return;
-  }
   const kf = res.key_figures, rk = ref && ref.key_figures;
   const big = (id, k) => { const f = FIG[k]; document.getElementById(id).innerHTML = `${fmtVal(f, kf[k])} <span class="u">${f.unit}</span>`; };
   big('big-acc', 'time_0_100_kmh'); big('big-brk', 'distance_100_0_kmh'); big('big-run', 'time_0_100_0');

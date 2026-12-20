@@ -1,7 +1,7 @@
 """Environment: the two constants that every result depends on."""
 from dataclasses import dataclass
 
-from .registry import Issue, default_environment, validate_params
+from .registry import default_environment, validate_params
 
 
 @dataclass(frozen=True)

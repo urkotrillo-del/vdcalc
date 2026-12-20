@@ -198,17 +198,6 @@ function nearestDiagram(gg, speed) {
   return best && Math.abs(best.speed_kmh - speed) < 12 ? best : null;
 }
 
-function ggStraightChart(gg, speed, ref) {
-  const st = gg.straight;
-  const o = base('Speed (km/h)', 'Acceleration (g)', null);
-  o.tooltip = { trigger: 'axis', formatter: ps => `${ps[0].value[0]} km/h<br>${(+ps[0].value[1]).toFixed(3)} g · gear ${st.gear[st.speed_kmh.indexOf(ps[0].value[0])]}` };
-  const line = ser('Acceleration', st.speed_kmh, st.ax_accel_g, { color: COLORS[0], width: 2 });
-  line.markLine = { silent: true, symbol: 'none', lineStyle: { color: COLORS[1], width: 1.2 }, label: { formatter: speed + ' km/h' }, data: [{ xAxis: speed }] };
-  o.series = [line];
-  if (ref) o.series.push(ser('ref', ref.straight.speed_kmh, ref.straight.ax_accel_g, { color: COLORS[0], faint: true, width: 2 }));
-  o.yAxis.min = 0;
-  return o;
-}
 
 // g-g diagram: round grid, smooth green outline whose fill fades towards the centre, and its three extremes written on the axes.
 function ggChart(gg, idx, ref) {

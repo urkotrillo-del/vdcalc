@@ -260,3 +260,23 @@ def test_gear_choice_has_no_effect_on_a_single_speed_car(env):
     one = build({"powertrain.gear_ratios": [3.0]})
     lap = solve_lap(one, env, load_track(EXAMPLE, ds=2.0))
     assert np.all(lap.gear[lap.gear >= 0] == 0) and np.any(lap.gear == 0)
+
+
+def test_a_car_that_cannot_climb_a_slope_gets_a_clear_message(env):
+    """A very weak, heavy car on 60 % slopes stops on a climb: the lap reports where, instead of a division by zero."""
+    a = np.linspace(0, 2 * np.pi, 120, endpoint=False)
+    x, y, z = 400 * np.cos(a), 200 * np.sin(a), 60 * np.sin(2 * a)
+    weak = build({"general.mass_kg": 3000.0, "powertrain.final_drive": 0.5})
+    with pytest.raises(ValueError, match="cannot climb the slope"):
+        solve_lap(weak, env, build_track(x, y, z))
+
+
+def test_the_choice_of_the_best_way_to_drive_a_segment_never_goes_blind(env):
+    """Regression: where the gear of the first candidate could not reach the speed of the best one, every cost was NaN
+    and the first candidate was kept whatever its time (this car lapped in 121.50 s instead of 121.14 s)."""
+    import json
+    data = json.loads((Path(__file__).parent.parent / "data" / "examples" / "mx5_nd2.json").read_text(encoding="utf-8"))
+    data["powertrain"]["final_drive"], data["powertrain"]["shift_time_s"] = 4.3, 1.0
+    data["powertrain"]["torque_curve"]["torque_nm"] = [t * 1.5 for t in data["powertrain"]["torque_curve"]["torque_nm"]]
+    from vdcalc.vehicle import vehicle_from_dict
+    assert solve_lap(vehicle_from_dict(data), env, load_track(EXAMPLE)).lap_time == pytest.approx(121.14, abs=0.01)

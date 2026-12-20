@@ -64,9 +64,10 @@ def _intervals(track: Track, order: np.ndarray):
 START_GEAR_WINDOW = 2        # an acceleration segment is tried starting in the best gear and in up to this many gears above it
 ROOT_TOLERANCE = 1e-9        # [m/s] accuracy of the braking speed
 RISE_TOLERANCE = 0.02        # [m/s] the cap must fall or rise by more than this to count as falling or rising (ignores wiggles)
+STOP_SPEED = 0.1             # [m/s] below this the car has stopped: it cannot climb the slope it is on
 
 
-def _root_increasing(h, lo, hi, h_lo, h_hi, guess, method="secant", tol=ROOT_TOLERANCE):
+def _root_increasing(h, lo, hi, h_lo, guess, method="secant", tol=ROOT_TOLERANCE):
     """Root of an increasing function h in [lo, hi] (h(lo) < 0 < h(hi)).
 
     "bisection": halves the bracket until it is narrower than tol. Slow, and it cannot fail: the reference.
@@ -138,8 +139,16 @@ def _backward(vehicle, env, limit, k_int, bank_int, slope_int, kv_int, ds, metho
             speed[i] = top
         else:
             guess = math.sqrt(v_next * v_next + 2.0 * b_next * ds)   # first-order estimate
-            speed[i] = _root_increasing(h, v_next, top, -2.0 * ds * b_next, h_top, guess, method)
+            speed[i] = _root_increasing(h, v_next, top, -2.0 * ds * b_next, guess, method)
     return speed
+
+
+class _CarStops(Exception):
+    """The car slows down to a stop in the step `step` (of the forward pass): it cannot climb that slope."""
+
+    def __init__(self, step):
+        super().__init__(step)
+        self.step = step
 
 
 class _Run:
@@ -262,6 +271,8 @@ def _forward(vehicle, env, cap, k_int, bank_int, slope_int, kv_int, ds, start_wi
             if g < n_gears - 1 and math.isnan(a1):
                 a1 = a0
             v_end = math.sqrt(max(v * v + (a0 + a1) * left, 0.0))
+            if v_end < STOP_SPEED:                                  # the car stops on a climb
+                raise _CarStops(k)
             if v_end >= cap_next:                                   # reaches the cap: follows it
                 return _Run(cap_next, t + 2.0 * left / (v + cap_next), g, coast, g_after)
             return _Run(v_end, t + 2.0 * left / (v + v_end), g, coast, g_after)
@@ -304,23 +315,35 @@ def _forward(vehicle, env, cap, k_int, bank_int, slope_int, kv_int, ds, start_wi
             best = int(usable[np.argmax(a_all[usable])]) if len(usable) else n_gears - 1
             tried = [g for g in range(best, min(best + start_window, n_gears - 1) + 1) if g in usable] or [n_gears - 1]
             starts = [_Run(v0, 0.0, g) for g in tried]
-        results = []
+        results, stopped = [], None
         for run in starts:
             for early in ((True, False) if early_shifts else (False,)):
                 fired = [False]
                 car = run.copy()
                 v_log, g_log, t_log = [car.v], [], [0.0]
-                for k in range(i, end):
-                    g_log.append(car.gear)
-                    car = advance(car, k, early, fired)
-                    v_log.append(car.v)
-                    t_log.append(car.t)
+                try:
+                    for k in range(i, end):
+                        g_log.append(car.gear)
+                        car = advance(car, k, early, fired)
+                        v_log.append(car.v)
+                        t_log.append(car.t)
+                except _CarStops as e:                             # this way of driving stops on a climb: discard it
+                    stopped = e
+                    continue
                 results.append((car, v_log, g_log, t_log))
                 if early and not fired[0]:                         # it never shifted early: the rev-limit rule is the same drive
                     break
+        if not results:                                             # every way of driving stops: the car cannot climb it
+            raise stopped
         if len(results) > 1:                                        # same end point: least time; one that is slower there pays the time to catch up
             v_best = max(r[0].v for r in results)
-            a_end = max(accel(v_best, results[0][0].gear, end - 1, Conditions(slope_int[end - 1], kv_int[end - 1])), 0.5)
+            cond_end = Conditions(slope_int[end - 1], kv_int[end - 1])
+            a_ref = accel(v_best, results[0][0].gear, end - 1, cond_end)
+            if math.isnan(a_ref):                                   # that gear cannot reach v_best: the best gear that can
+                usage = min(float(lateral_usage(vehicle, env, v_best, k_int[end - 1], bank_int[end - 1], cond_end)), 1.0)
+                a_all = np.asarray(accelerations(vehicle, env, v_best, cond_end, False, float(remaining_fraction(usage)))[0], dtype=float)
+                a_ref = float(np.nanmax(a_all)) if np.any(~np.isnan(a_all)) else 0.0
+            a_end = max(a_ref, 0.5)
             cost = [r[0].t + (v_best - r[0].v) / a_end for r in results]
         else:
             cost = [0.0]
@@ -357,7 +380,13 @@ def solve_lap(vehicle, env, track: Track, backward_method="secant", early_shifts
     lim = limit[order]
     bwd = _backward(vehicle, env, lim, k_int, bank_int, slope_int, kv_int, ds, backward_method)
     cap_profile = np.minimum(lim, bwd)
-    profile, gears, step_time = _forward(vehicle, env, cap_profile, k_int, bank_int, slope_int, kv_int, ds, early_shifts=early_shifts)
+    try:
+        profile, gears, step_time = _forward(vehicle, env, cap_profile, k_int, bank_int, slope_int, kv_int, ds,
+                                             early_shifts=early_shifts)
+    except _CarStops as e:
+        where = float(track.s[order[e.step]])
+        raise ValueError(f"The car cannot climb the slope at {where:.0f} m from the finish line: it slows down to a stop "
+                         "(not enough power or grip).") from None
     profile[-1] = profile[0]
 
     speed = np.empty(n)

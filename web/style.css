@@ -257,7 +257,8 @@ html{scrollbar-width:thin;scrollbar-color:#3a3a3a #000}
 
 #ref-state{max-width:0;opacity:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:max-width .5s cubic-bezier(.4,0,.2,1),opacity .5s ease}
 #ref-state.open{max-width:15rem;opacity:1}
-#btn-ref{transition:color .35s,border-color .35s,background-color .35s}
+/* It lights up on hover at once, like the other buttons; only the change to and from red after a click fades. */
+.tools.settling #btn-ref{transition:color .35s,border-color .35s,background-color .35s}
 .tools.settling #btn-ref:hover:not(:disabled){background:#000;border-color:var(--yellow);color:var(--yellow)}
 .tools.settling #btn-ref.on:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#000}
 .tools button:disabled{opacity:.3;cursor:default}

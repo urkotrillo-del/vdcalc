@@ -39,16 +39,13 @@ def to_jsonable(obj):
 
 
 def vehicle_page(vehicle, env) -> dict:
-    """Everything on the vehicle page: drawing, engine, gears, forces, tyres and key figures."""
+    """Everything on the vehicle page: drawing, engine, gears, forces and tyres."""
     return {
         "drawing": curves.drawing(vehicle),
         "engine": curves.engine_curves(vehicle),
         "gears": curves.gear_curves(vehicle, env),
         "forces": curves.force_curves(vehicle, env),
         "tyres": curves.tire_curves(vehicle, env),
-        "ellipse_front": curves.friction_ellipse(vehicle, env, "front"),
-        "ellipse_rear": curves.friction_ellipse(vehicle, env, "rear"),
-        "key_figures": performance_summary(vehicle, env),
     }
 
 
@@ -94,8 +91,7 @@ def gg_speed_grid(vehicle, env, step_min_kmh=4.0, step_rel=0.10, step_max_kmh=25
 def gg_set(vehicle, env, speeds_kmh=None, n=41) -> dict:
     """The g-g diagram at several speeds, so that the speed slider answers instantly. Accelerations in g.
 
-    Each diagram also says which gear gives the best acceleration at that speed and the engine speed in it, and
-    `straight` is the acceleration in a straight line against speed (the line the diagrams cross at ay = 0).
+    Each diagram also says which gear gives the best acceleration at that speed and the engine speed in it.
     """
     if speeds_kmh is None:
         speeds_kmh = gg_speed_grid(vehicle, env) or [20.0]
@@ -105,24 +101,19 @@ def gg_set(vehicle, env, speeds_kmh=None, n=41) -> dict:
         gear, _ = _best_gear(vehicle, env, np.array([s / 3.6]))
         rpm = float(rpm_from_speed(vehicle, s / 3.6, int(gear[0])))
         out.append({"speed_kmh": s, "gear": int(gear[0]) + 1, "rpm": rpm, "ay_g": ay / G0, "ax_accel_g": acc / G0, "ax_brake_g": brk / G0})
-    reach = top_speed(vehicle, env).speed * 3.6
-    fine = np.arange(1.0, reach, 1.0)
-    gear, acc = _best_gear(vehicle, env, fine / 3.6)
-    return {"speeds_kmh": list(speeds_kmh), "diagrams": out,
-            "straight": {"speed_kmh": fine, "ax_accel_g": acc / G0, "gear": gear + 1}}
+    return {"speeds_kmh": list(speeds_kmh), "diagrams": out}
 
 
 def performance_page(vehicle, env, profile_speed_kmh=200.0) -> dict:
     """The test page: key figures, speed against distance for 0-V-0 runs, and the g-g diagrams."""
-    reach = top_speed(vehicle, env).speed
 
     def profile(v_peak):
         d, v, t = speed_distance_profile(vehicle, env, v_peak)
-        return {"distance_m": d, "speed_ms": v, "time_s": t, "peak_speed_ms": float(v.max())}
+        return {"distance_m": d, "speed_ms": v, "time_s": t}
 
     return {"key_figures": performance_summary(vehicle, env),
             "profile_requested": profile(profile_speed_kmh / 3.6), "profile_max": profile(None),
-            "top_speed_ms": reach, "gg": gg_set(vehicle, env)}
+            "gg": gg_set(vehicle, env)}
 
 
 def lap_summary(lap: LapResult) -> dict:
@@ -132,7 +123,6 @@ def lap_summary(lap: LapResult) -> dict:
         "speed_min_kmh": float(lap.speed.min() * 3.6), "speed_max_kmh": float(lap.speed.max() * 3.6),
         "speed_avg_kmh": float(t.length / lap.lap_time * 3.6),
         "max_lateral_g": float(np.abs(lap.lat_accel).max() / G0), "max_braking_g": float(-lap.long_accel.min() / G0),
-        "max_acceleration_g": float(lap.long_accel.max() / G0),
         "height_min_m": float(t.z.min()), "height_max_m": float(t.z.max()),
     }
 
@@ -144,9 +134,8 @@ def circuit_page(vehicle, env, track: Track, lap: LapResult = None) -> dict:
     return {
         "summary": lap_summary(lap),
         "position_m": lap.position, "x_m": track.x, "y_m": track.y, "z_m": track.z,
-        "bank_deg": np.degrees(track.bank), "curvature": track.curvature, "slope_pct": np.tan(track.slope) * 100.0,
+        "bank_deg": np.degrees(track.bank),
         "speed_kmh": lap.speed * 3.6, "limit_kmh": np.where(unlimited, np.nan, lap.limit * 3.6),
         "long_accel_g": lap.long_accel / G0, "lat_accel_g": lap.lat_accel / G0,
         "gear": [None if g < 0 else int(g) + 1 for g in lap.gear], "n_gears": len(vehicle.powertrain.gear_ratios), "time_s": lap.time,
-        "start_heading_rad": float(math.atan2(track.y[1] - track.y[0], track.x[1] - track.x[0])),
     }

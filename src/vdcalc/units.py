@@ -3,16 +3,8 @@
 MPH = 0.44704  # m/s per mph
 
 
-def kmh_to_ms(v):
-    return v / 3.6
-
-
 def ms_to_kmh(v):
     return v * 3.6
-
-
-def mph_to_ms(v):
-    return v * MPH
 
 
 def format_laptime(seconds: float) -> str:

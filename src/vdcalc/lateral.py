@@ -2,8 +2,10 @@
 
 Steady-state cornering in the road frame, on a road banked by beta (positive = the inside of the turn is lower):
 
-    required lateral force of the tyres   Fy = m (a_c cos(beta) - g sin(beta)),  a_c = v^2 * curvature
-    normal load                           N  = m (g cos(beta) + a_c sin(beta) + v^2 * kv) + downforce
+    required lateral force of the tyres   Fy = m (a_c cos(beta) - g' sin(beta)),  a_c = v^2 * curvature
+    normal load                           N  = m (g' cos(beta) + a_c sin(beta) + v^2 * kv) + downforce
+
+where g' = g cos(slope) is the part of gravity perpendicular to a road with a slope.
 
 The lateral load transfer is the moment Fy * h shared between the axles by the LLTD (front share): the load moved
 from the inner to the outer tyre of axle i is  d_i = share_i * Fy * h / track_i.  With mu = mu0 - c * Fz (Fz of one
@@ -18,13 +20,12 @@ import numpy as np
 
 from .aero import downforce
 from .limits import accelerations, braking_deceleration
+from .circuit import STRAIGHT_CURVATURE
 from .loads import FLAT
 
-
-# Below this curvature [1/m] (radius over 10 km) a stretch of road is a straight: there is no lateral demand.
-# Without it, the numerical noise of the curvature on a straight would impose a speed limit wherever the tyres are
-# unloaded (a crest), even though a car that leaves the ground on a straight needs no lateral force.
-STRAIGHT_CURVATURE = 1e-4
+# On a straight (curvature below STRAIGHT_CURVATURE) there is no lateral demand. Without that threshold, the numerical
+# noise of the curvature on a straight would impose a speed limit wherever the tyres are unloaded (a crest), even
+# though a car that leaves the ground on a straight needs no lateral force.
 
 
 def _axle_lateral_force(mu0, c_per_kn, axle_load, force_share, transfer_share, track, cg_height):
@@ -90,6 +91,8 @@ def corner_speed(vehicle, env, kappa, bank=0.0, cond=FLAT, v_max=120.0, iteratio
 
     kappa: path curvature [1/m]; bank: effective bank angle [rad] (positive = helps the turn). Arrays are allowed.
     Found by bisection on the speed: the margin capacity - required force falls as the speed grows.
+    Known limit: on a bank so steep that the car would slide down it at rest (about 46 degrees for the example car;
+    check_circuit warns above 45), the result is 0, even if the car could hold the corner in a range of higher speeds.
     """
     k, beta = np.broadcast_arrays(np.abs(np.asarray(kappa, dtype=float)), np.asarray(bank, dtype=float))
     k = np.where(k < STRAIGHT_CURVATURE, 0.0, k)

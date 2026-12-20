@@ -7,13 +7,8 @@ function setPath(o, k, v) {
   n[parts[parts.length - 1]] = v;
 }
 
-const GROUP_TITLE = {};
-// Notes that belong to a choice, not to a validation: they stay while that choice is selected.
-const CHOICE_NOTES = {
-  'powertrain.curve_measured_at': {
-    wheel_inertial: 'An inertial dyno already subtracts part of the rotating inertia, measured at the sweep acceleration. The model also applies the inertia of each gear, so the drive force may be slightly underestimated (a few per cent in the highest gears).',
-  },
-};
+// Notes that belong to a choice, not to a validation (p.notes, from the registry): they stay while that choice is selected.
+const choiceNotes = p => (p && p.notes && Object.keys(p.notes).length ? p.notes : null);
 const prettyUnit = u => (u === '-' ? '' : u.replace(/\*/g, '·').replace(/([a-zA-Z])2\b/g, '$1²').replace(/([a-zA-Z])3\b/g, '$1³'));
 let PARAM_BY_KEY = {};
 
@@ -67,7 +62,7 @@ function makeField(p, data, onChange) {
   row.append(label, input, unit, ref, msg);
   if (p.kind !== 'float' && p.kind !== 'choice') row.classList.add('wide');
   if (p.kind === 'choice') row.classList.add('choice');
-  const notes = CHOICE_NOTES[p.key];
+  const notes = choiceNotes(p);
   const note = document.createElement('div');
   note.className = 'fnote';
   const showNote = () => { note.textContent = (notes && notes[input.value]) || ''; };
@@ -124,7 +119,7 @@ function showIssues(container, issues) {
   container.querySelectorAll('.field').forEach(r => { r.classList.remove('bad', 'warn'); const m = r.querySelector('.fmsg'); if (m) m.textContent = ''; });
   const loose = [];
   for (const i of issues) {
-    if (CHOICE_NOTES[i.key]) continue;   // shown by the field itself, whatever else is wrong
+    if (choiceNotes(PARAM_BY_KEY[i.key])) continue;   // shown by the field itself, whatever else is wrong
     const row = container.querySelector(`.field[data-key="${i.key}"]`);
     if (row && !row.hidden) {
       const cls = i.level === 'error' ? 'bad' : 'warn';

@@ -98,7 +98,6 @@ def test_load_sensitivity_lowers_the_grip_on_the_loaded_outer_tyre(env):
     steeper = loaded_car(**{"tires.front": {"mu_x0": 1.3, "c_x": 0.0, "mu_y0": 1.2, "c_y": 0.15},
                             "tires.rear": {"mu_x0": 1.3, "c_x": 0.0, "mu_y0": 1.2, "c_y": 0.15}})
     # same mu at the static load, but with transfer the load-sensitive car gives less than mu * N
-    static_mu_n = 0.89 * 1138 * env.gravity
     assert float(lateral_force_capacity(steeper, env, 0.0, 0.0)) < 1.2 * 1138 * env.gravity
 
 

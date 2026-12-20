@@ -34,7 +34,6 @@ def test_spacing_is_uniform_and_the_table_closes():
 
 
 def test_constant_slope_and_bank_are_recovered():
-    x = np.linspace(0, 1000, 60)
     # an out-and-back line is not a circuit; use a long oval and give it a tilted plane: z = 0.05 * x
     a = np.linspace(0, 2 * np.pi, 120, endpoint=False)
     xs, ys = 300 * np.cos(a), 150 * np.sin(a)
@@ -128,3 +127,14 @@ def test_example_circuit_is_smooth():
     heading_start = np.arctan2(*np.diff([data["y"][0], data["y"][1]]), *np.diff([data["x"][0], data["x"][1]]))
     heading_end = np.arctan2(data["y"][0] - data["y"][-1], data["x"][0] - data["x"][-1])
     assert abs(heading_end - heading_start) < 0.02                                  # no kink at the finish line
+
+
+def test_a_last_point_that_repeats_the_first_one_is_dropped_with_a_warning():
+    x, y = circle(80.0)
+    xr, yr = np.append(x, x[0]), np.append(y, y[0])
+    issues = check_circuit(xr, yr)
+    assert [i.level for i in issues] == ["warning"] and "repeats the first" in issues[0].message
+    with_repeat, without = build_track(xr, yr, ds=2.0), build_track(x, y, ds=2.0)
+    assert with_repeat.length == pytest.approx(without.length) and np.allclose(with_repeat.curvature, without.curvature)
+    assert build_track(xr, yr, ds=2.0, start=len(xr) - 1).x[0] == pytest.approx(without.x[0])   # the repeat is the first point
+    assert check_circuit(x, y) == []

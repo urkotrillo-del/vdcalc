@@ -4,7 +4,6 @@ import pytest
 from conftest import build
 from vdcalc.straightline import (SpeedNotReachable, accelerate, brake, performance_summary, speed_distance_profile,
                                  top_speed)
-from vdcalc.units import MPH
 
 
 def test_acceleration_run_is_monotonic_and_plausible(car, env):

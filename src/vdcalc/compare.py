@@ -1,7 +1,7 @@
-"""Fixing a reference and comparing against it.
+"""The key figures of a car (and of its lap): the flat list of numbers the page compares against a fixed reference.
 
-The reference is a copy of the key figures (and of the lap, if any) at the moment the user fixes it. After changing
-a datum, every figure is shown with its difference and the lap time is drawn as a delta along the circuit.
+The page keeps a copy of these figures (and of the lap) when the user fixes the reference, and shows every figure
+with its difference; the differences and the time delta along the circuit are worked out in the page itself.
 """
 import numpy as np
 
@@ -27,25 +27,3 @@ def key_figures(vehicle, env, lap: LapResult = None) -> dict:
         f["lap_max_braking_g"] = float(-lap.long_accel.min() / 9.81)
     return f
 
-
-def difference(reference: dict, current: dict) -> dict:
-    """For each figure present in both: reference, current, delta and delta in per cent (None if not computable)."""
-    out = {}
-    for key, ref in reference.items():
-        cur = current.get(key)
-        if ref is None or cur is None:
-            out[key] = {"reference": ref, "current": cur, "delta": None, "delta_pct": None}
-        else:
-            out[key] = {"reference": ref, "current": cur, "delta": cur - ref, "delta_pct": 100.0 * (cur - ref) / ref if ref != 0 else None}
-    return out
-
-
-def lap_time_delta(reference: LapResult, current: LapResult) -> np.ndarray:
-    """Time difference [s] along the circuit: positive where the current lap has lost time against the reference.
-
-    Both laps must be on the same circuit; if the points differ the reference time is interpolated.
-    """
-    if abs(reference.track.length - current.track.length) > 0.01 * reference.track.length:
-        raise ValueError("The two laps are not on the same circuit.")
-    ref_time = np.interp(current.position, reference.position, reference.time)
-    return current.time - ref_time

@@ -1,6 +1,6 @@
 // Glue: state, navigation, files, calls to the Python worker.
 const S = {
-  reg: null, vehicle: null, env: { environment: { gravity: 9.81, air_density: 1.225 } }, circuit: null, circuitName: '', preview: null,
+  reg: null, vehicle: null, env: { environment: {} }, circuit: null, circuitName: '', preview: null,
   res: null, reference: null, dirty: true, view: 'car-data', ggIdx: 0, whatif: null, seq: 0, busy: false,
 };
 const $ = id => document.getElementById(id);
@@ -250,6 +250,7 @@ async function boot() {
   S.circuit = { ...c.circuit, reverse: false, start: 0 }; S.circuitName = 'Example circuit (invented)';
   buildCarForm();
   const envGroup = S.reg.groups.find(g => g.group === 'environment');
+  for (const p of envGroup.params) setPath(S.env, p.key, p.default);       // the defaults come from the registry
   const envBody = $('env-body'); envBody.innerHTML = '';
   for (const p of envGroup.params) envBody.append(makeField(p, S.env, () => { envChanged = true; markDirty(); }));
   await refreshCircuit();

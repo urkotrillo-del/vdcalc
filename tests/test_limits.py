@@ -6,7 +6,7 @@ from scipy.optimize import brentq
 
 from conftest import build, without_drag
 from vdcalc.limits import acceleration, braking_deceleration, max_braking_force, max_tractive_force
-from vdcalc.loads import FLAT, Conditions, axle_loads, load_terms
+from vdcalc.loads import Conditions, axle_loads, load_terms
 from vdcalc.tires import axle_force_max
 
 LOADED = {"tires.mode": "load_dependent",
@@ -34,7 +34,7 @@ def brute_traction(car, env, v):
 
 def test_rwd_constant_friction_matches_the_closed_form(env):
     car = without_drag(build({}))
-    mu, g_, h, L = 1.02, 9.81, 0.46, 2.309
+    mu, h, L = 1.02, 0.46, 2.309
     k, W, R = h / L, 1138.0 * 9.81, 0.012 * 1138.0 * 9.81
     expected = mu * (W * (1 - 0.53) - k * R) / (1 - mu * k)
     assert float(max_tractive_force(car, env, 0.0)) == pytest.approx(expected, rel=1e-9)
@@ -102,7 +102,6 @@ def test_braking_with_load_dependent_tyres_matches_brute_force(env):
     car = build({**LOADED})
     v = 30.0
     bias = car.general.brake_front_fraction
-    R = float(load_terms(car, env, v).rolling)
 
     def resid_front(fb):
         front, _ = axle_loads(car, env, v, -fb - 0.0)       # tyre force Fx = -Fb
