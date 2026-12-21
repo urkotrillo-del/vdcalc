@@ -313,12 +313,7 @@ function lapHeightChart(c) {
 }
 
 // ---- Data > Circuit: the profiles of the circuit along the lap, in white and grey (colour is kept for the results).
-// No tooltips: the values under the cursor are read beside the map. The charts only show the cursor line.
-function circuitAlong(o, c, last) {
-  const r = alignAlong(o, c, last);
-  r.tooltip = { show: true, trigger: 'axis', showContent: false, axisPointer: { type: 'line', lineStyle: { color: '#8a8a8a', width: 1 } } };
-  return r;
-}
+function circuitAlong(o, c, last) { return cursorOnly(alignAlong(o, c, last)); }
 function curvatureChart(c) {
   const o = base('Distance (m)', '', ['From the points', 'Smoothed']);
   o.series = [ser('From the points', c.position_m, c.curvature_points, { color: COLORS[6], width: 1.4 }), ser('Smoothed', c.position_m, c.curvature, { color: COLORS[0], width: 1.6 })];
@@ -351,6 +346,66 @@ function drawKmMarks(canvas, pick, c) {
   }
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; if ('letterSpacing' in g) g.letterSpacing = '0px';
 }
+
+// A map and the charts along the lap, linked by the cursor: hovering a chart puts a ring on that point of the map with
+// its values beside it, and the cursor line moves in all the charts; hovering the map does the same the other way.
+// o: {n (points), at(i) → canvas [x, y] on the map, near(cx, cy) → nearest point or -1, lines(i) → [[label, value]],
+// step (distance between the points of the charts, m)}. The charts show no tooltips: the values are read on the map.
+function mapChartLink(mapId, overId, group) {
+  let ids = [], o = null, last = -1, installed = false;
+  const over = () => document.getElementById(overId), map = () => document.getElementById(mapId);
+  function clear() { const cv = over(); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); last = -1; }
+  function show(i) {
+    if (i === last) return;
+    last = i;
+    const cv = over(), m = map(), W = m.clientWidth, H = m.clientHeight, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const [x, y] = o.at(i);
+    g.lineWidth = 4; g.strokeStyle = '#000'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.stroke();            // black edge: it reads over any colour
+    g.lineWidth = 1.3; g.strokeStyle = '#f2f2f2'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.stroke();
+    const lines = o.lines(i);
+    g.font = '500 13px ' + FONT;
+    const w = Math.max(...lines.map(([a, b]) => g.measureText(a).width + (b ? g.measureText(b).width + 20 : 0))) + 20, h = 12 + 18 * lines.length;
+    let bx = x + 14, by = y - h - 8; if (bx + w > W - 4) bx = x - 14 - w; if (by < 4) by = y + 12; if (by + h > H - 4) by = H - 4 - h;
+    g.fillStyle = 'rgba(0,0,0,.82)'; g.fillRect(bx, by, w, h);
+    lines.forEach(([a, b], n) => {
+      const ty = by + 21 + 18 * n;
+      g.textAlign = 'left'; g.fillStyle = n === 0 ? '#f2f2f2' : '#8a8a8a'; g.fillText(a, bx + 10, ty);
+      if (b) { g.textAlign = 'right'; g.fillStyle = '#f2f2f2'; g.fillText(b, bx + w - 10, ty); }
+    });
+    g.textAlign = 'left';
+  }
+  const hideTip = () => { const c = charts[ids[0]]; if (c && !c.isDisposed()) c.dispatchAction({ type: 'hideTip' }); };
+  return {
+    set(newIds, newO) {
+      ids = newIds; o = newO; clear();
+      for (const id of ids) {
+        const c = charts[id]; if (!c) continue;
+        c.group = group;
+        c.off('updateAxisPointer'); c.off('globalout');
+        c.on('updateAxisPointer', e => {
+          const a = e.axesInfo && e.axesInfo.find(x => x.axisDim === 'x');
+          if (a && o) show(Math.min(o.n - 1, Math.max(0, Math.round(a.value / o.step))));
+        });
+        c.on('globalout', clear);
+      }
+      echarts.connect(group);
+      if (installed || !map()) return;
+      installed = true;
+      map().addEventListener('mousemove', e => {
+        if (!o) return;
+        const r = map().getBoundingClientRect(), i = o.near(e.clientX - r.left, e.clientY - r.top), c = charts[ids[0]];
+        if (i < 0) { clear(); hideTip(); return; }
+        if (c && !c.isDisposed()) c.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: i });
+        show(i);
+      });
+      map().addEventListener('mouseleave', () => { clear(); hideTip(); });
+    },
+  };
+}
+// The tooltip of a linked chart: only the cursor line.
+const cursorOnly = o => { o.tooltip = { show: true, trigger: 'axis', showContent: false, axisPointer: { type: 'line', lineStyle: { color: '#8a8a8a', width: 1 } } }; return o; };
 
 function whatifChart(rows) {
   const r = rows.slice().reverse();

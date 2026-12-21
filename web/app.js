@@ -173,70 +173,30 @@ function drawCircuitData() {
   $('cd-charts').style.setProperty('--n', Math.max(ids.length, 2));     // alone, the curvature takes half the height
   const make = { 'ch-curv': curvatureChart, 'ch-z': q => circuitProfileChart(q, 'z_m', 'Height (m)'), 'ch-bank': q => circuitProfileChart(q, 'bank_deg', 'Bank (°)') };
   ids.forEach((id, k) => chart(id, circuitAlong(make[id](p), p, k === ids.length - 1)));
-  circuitLink.set(ids, p);
+  if (S.mapPick) linkCircuitData(ids, p);
 }
 
-// The charts of the circuit page move together, and the point under the cursor is shown on the map with its values.
-// Hovering the map does the same the other way round.
-const circuitLink = (() => {
-  let ids = [], p = null, last = -1, installed = false;
-  const over = () => $('map-data-hover');
-  function clear() { const cv = over(); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); last = -1; }
-  function ring(i) {
-    if (i === last || !S.mapPick) return;
-    last = i;
-    const cv = over(), m = $('map-data'), W = m.clientWidth, H = m.clientHeight, dpr = window.devicePixelRatio || 1;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const [x, y] = S.mapPick.xy(p.x_m[i], p.y_m[i]);
-    g.lineWidth = 4; g.strokeStyle = '#000'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.stroke();
-    g.lineWidth = 1.3; g.strokeStyle = '#f2f2f2'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.stroke();
-    const d = p.position_m[i], k = Math.abs(p.curvature[i]), sg = v => (v < -0.05 ? '−' : v > 0.05 ? '+' : '') + Math.abs(v).toFixed(1);
-    const lines = [[d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m', ''], ['Radius', k < 1e-3 ? 'straight' : (1 / k).toFixed(0) + ' m']];
-    if (p.has_height) lines.push(['Height', p.z_m[i].toFixed(1) + ' m'], ['Slope', sg(p.slope_pct[i]) + ' %']);
-    if (p.has_bank) lines.push(['Bank', sg(p.bank_deg[i]) + '°']);
-    g.font = '500 13px ' + FONT;
-    const w = Math.max(...lines.map(([a, b]) => g.measureText(a).width + (b ? g.measureText(b).width + 20 : 0))) + 20, h = 12 + 18 * lines.length;
-    let bx = x + 14, by = y - h - 8; if (bx + w > W - 4) bx = x - 14 - w; if (by < 4) by = y + 12; if (by + h > H - 4) by = H - 4 - h;
-    g.fillStyle = 'rgba(0,0,0,.82)'; g.fillRect(bx, by, w, h);
-    lines.forEach(([a, b], n) => {
-      const ty = by + 21 + 18 * n;
-      g.textAlign = 'left'; g.fillStyle = n === 0 ? '#f2f2f2' : '#8a8a8a'; g.fillText(a, bx + 10, ty);
-      if (b) { g.textAlign = 'right'; g.fillStyle = '#f2f2f2'; g.fillText(b, bx + w - 10, ty); }
-    });
-    g.textAlign = 'left';
-  }
-  function nearest(cx, cy) {             // the point of the lap table nearest to the cursor, or -1 if it is far from the track
-    let best = -1, bd = 26 * 26;
-    for (let i = 0; i < p.x_m.length; i++) { const [a, b] = S.mapPick.xy(p.x_m[i], p.y_m[i]), d = (a - cx) ** 2 + (b - cy) ** 2; if (d < bd) { bd = d; best = i; } }
-    return best;
-  }
-  const hideTip = () => { const c = charts[ids[0]]; if (c) c.dispatchAction({ type: 'hideTip' }); };
-  return {
-    set(newIds, newP) {
-      ids = newIds; p = newP; last = -1; clear();
-      const step = p.position_m[1] - p.position_m[0];
-      for (const id of ids) {
-        const c = charts[id]; if (!c) continue;
-        c.group = 'circuit-data';
-        c.off('updateAxisPointer'); c.off('globalout');
-        c.on('updateAxisPointer', e => { const a = e.axesInfo && e.axesInfo.find(x => x.axisDim === 'x'); if (a) ring(Math.min(p.x_m.length - 1, Math.max(0, Math.round(a.value / step)))); });
-        c.on('globalout', clear);
-      }
-      echarts.connect('circuit-data');
-      if (installed) return;
-      installed = true;
-      $('map-data').addEventListener('mousemove', e => {
-        if (!S.mapPick || !p) return;
-        const r = $('map-data').getBoundingClientRect(), i = nearest(e.clientX - r.left, e.clientY - r.top), c = charts[ids[0]];
-        if (i < 0) { clear(); hideTip(); return; }
-        if (c) c.dispatchAction({ type: 'showTip', seriesIndex: c.getOption().series.length - 1, dataIndex: i });
-        ring(i);
-      });
-      $('map-data').addEventListener('mouseleave', () => { clear(); hideTip(); });
+// The charts and the map of the circuit page, linked by the cursor.
+const circuitLink = mapChartLink('map-data', 'map-data-hover', 'circuit-data');
+function circuitLines(p, i) {
+  const d = p.position_m[i], k = Math.abs(p.curvature[i]), sg = v => (v < -0.05 ? '−' : v > 0.05 ? '+' : '') + Math.abs(v).toFixed(1);
+  const lines = [[d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m', ''], ['Radius', k < 1e-3 ? 'straight' : (1 / k).toFixed(0) + ' m']];
+  if (p.has_height) lines.push(['Height', p.z_m[i].toFixed(1) + ' m'], ['Slope', sg(p.slope_pct[i]) + ' %']);
+  if (p.has_bank) lines.push(['Bank', sg(p.bank_deg[i]) + '°']);
+  return lines;
+}
+function linkCircuitData(ids, p) {
+  const pick = S.mapPick, n = p.x_m.length;
+  circuitLink.set(ids, {
+    n, step: p.position_m[1] - p.position_m[0], lines: i => circuitLines(p, i),
+    at: i => pick.xy(p.x_m[i], p.y_m[i]),
+    near(cx, cy) {                       // the point of the lap table nearest to the cursor, or -1 if it is far from the track
+      let best = -1, bd = 26 * 26;
+      for (let i = 0; i < n; i++) { const [a, b] = pick.xy(p.x_m[i], p.y_m[i]), d = (a - cx) ** 2 + (b - cy) ** 2; if (d < bd) { bd = d; best = i; } }
+      return best;
     },
-  };
-})();
+  });
+}
 
 async function importCircuit(file) {
   const r = await callJson('parse_circuit', [await readFile(file)]);
