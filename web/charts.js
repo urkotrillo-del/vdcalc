@@ -304,13 +304,52 @@ function lapGearChart(c) {
   return o;
 }
 
-// On the circuit page (data) the bank is grey: colour is kept for the results.
-function lapHeightChart(c, data = false) {
-  const bank = data ? COLORS[6] : COLORS[4];
+function lapHeightChart(c) {
+  const bank = COLORS[4];
   const o = base('Distance (m)', 'Height (m)', ['Height', 'Bank (+ tilts left)']);
   o.yAxis = [{ type: 'value', name: 'Height (m)', scale: true }, { type: 'value', name: 'Bank (°)', scale: true, splitLine: { show: false }, axisLabel: { color: bank }, axisLine: { show: false } }];
   o.series = [ser('Height', c.position_m, c.z_m, { color: COLORS[0] }), ser('Bank (+ tilts left)', c.position_m, c.bank_deg, { color: bank, y: 1 })];
   return o;
+}
+
+// ---- Data > Circuit: the profiles of the circuit along the lap, in white and grey (colour is kept for the results).
+// No tooltips: the values under the cursor are read beside the map. The charts only show the cursor line.
+function circuitAlong(o, c, last) {
+  const r = alignAlong(o, c, last);
+  r.tooltip = { show: true, trigger: 'axis', showContent: false, axisPointer: { type: 'line', lineStyle: { color: '#8a8a8a', width: 1 } } };
+  return r;
+}
+function curvatureChart(c) {
+  const o = base('Distance (m)', '', ['From the points', 'Smoothed']);
+  o.series = [ser('From the points', c.position_m, c.curvature_points, { color: COLORS[6], width: 1.4 }), ser('Smoothed', c.position_m, c.curvature, { color: COLORS[0], width: 1.6 })];
+  o.yAxis.axisLabel = { formatter: v => String(+v.toPrecision(2)) };
+  return o;
+}
+function circuitProfileChart(c, key, name) {
+  const o = base('Distance (m)', '', null);
+  o.series = [ser(name, c.position_m, c[key], { color: COLORS[0] })];
+  return o;
+}
+
+// A mark every kilometre beside the track, on the side away from the middle of the circuit (inside if there is no room).
+function drawKmMarks(canvas, pick, c) {
+  const g = canvas.getContext('2d'), n = c.x_m.length, ds = c.position_m[1] - c.position_m[0];
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  let cx = 0, cy = 0;
+  for (let i = 0; i < n; i++) { const [a, b] = pick.xy(c.x_m[i], c.y_m[i]); cx += a / n; cy += b / n; }
+  g.font = '500 10px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = '1px';
+  g.strokeStyle = g.fillStyle = '#8a8a8a'; g.lineWidth = 1.2;
+  for (let k = 1; k * 1000 < c.length_m - 150; k++) {
+    const i = Math.round(k * 1000 / ds), [x, y] = pick.xy(c.x_m[i], c.y_m[i]);
+    const [x1, y1] = pick.xy(c.x_m[(i + 2) % n], c.y_m[(i + 2) % n]), [x0, y0] = pick.xy(c.x_m[(i - 2 + n) % n], c.y_m[(i - 2 + n) % n]);
+    let nx = -(y1 - y0), ny = x1 - x0; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    if (nx * (x - cx) + ny * (y - cy) < 0) { nx = -nx; ny = -ny; }
+    const lx = x + 25 * nx, ly = y + 21 * ny;
+    if (lx < 22 || lx > W - 22 || ly < 10 || ly > H - 10) { nx = -nx; ny = -ny; }
+    g.beginPath(); g.moveTo(x + 5 * nx, y + 5 * ny); g.lineTo(x + 11 * nx, y + 11 * ny); g.stroke();
+    g.fillText(k + ' KM', x + 25 * nx, y + 21 * ny);
+  }
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; if ('letterSpacing' in g) g.letterSpacing = '0px';
 }
 
 function whatifChart(rows) {
@@ -409,5 +448,6 @@ function drawMap(canvas, xs, ys, o = {}) {
     return best;
   };
   pick.at = i => [px(xs[i]), py(ys[i])];                   // canvas position of point i
+  pick.xy = (x, y) => [px(x), py(y)];                      // canvas position of any point of the plane
   return pick;
 }

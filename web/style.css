@@ -133,7 +133,7 @@ button.pill{border-radius:999px;padding:.35em 1.3em;font-size:.78rem;letter-spac
 #env-toggle:hover{background:var(--blue);border-color:var(--blue);color:#000}
 
 /* ---- Data > Car and Data > Circuit: instrument-panel look */
-#view-car-data>.bar,#view-circuit-data>.bar{justify-content:space-between;margin-bottom:1.2rem}
+#view-car-data>.bar{justify-content:space-between;margin-bottom:1.2rem}
 .reftag{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 #view-car-data .actions,#view-circuit-data .actions{display:flex;gap:.6rem;margin-left:auto}
 #view-car-data .actions button,#view-circuit-data .actions button{border-radius:999px;padding:.35em 1.3em;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;background:#000;border:1px solid var(--ink);color:var(--ink)}
@@ -176,17 +176,32 @@ button.pill{border-radius:999px;padding:.35em 1.3em;font-size:.78rem;letter-spac
 .ct .u{text-transform:none;letter-spacing:.02em}
 .circ table.fig td .u{text-transform:none;letter-spacing:.02em;font-size:.8rem}
 .lap .sub{text-transform:none;letter-spacing:.04em}
-#view-circuit-data .card{margin-bottom:1rem}
-#view-circuit-data .card>.small:first-child{margin:0 0 .6rem}
-#circuit-info{font-size:.85rem;letter-spacing:.03em;color:var(--muted);margin:0 0 .8rem}
-#circuit-info b,#circuit-info strong{color:var(--ink);font-weight:500}
-#map-data{height:min(70vh,660px);min-height:320px}
-.smooth{display:flex;align-items:center;gap:1.2rem;max-width:640px;margin:0 0 .35rem}
-.smooth .slbl{flex:none;font-size:.78rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-#smooth-out{flex:none;width:8.5rem;font-size:.85rem;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.smooth-help{margin:0 0 .9rem;max-width:90ch}
-#height-data{margin-top:1rem;padding-top:.5rem}
-#ch-height-data{height:240px}
+/* ---- Data > Circuit: the map leads; the figures and the profiles along the lap in a column beside it */
+main:has(#view-circuit-data:not([hidden])){max-width:1920px;padding:.8rem 1rem 1rem}
+#circ-data{display:grid;grid-template-columns:minmax(0,1fr) clamp(460px,40vw,780px);grid-template-areas:"m i" "m c";grid-template-rows:auto 1fr;gap:0 2rem;align-items:start}
+.cd-map{grid-area:m;position:sticky;top:64px}.cd-info{grid-area:i}#cd-charts{grid-area:c;margin-top:.8rem;--n:3}
+.cd-map .map-wrap{position:relative}
+#map-data{height:calc(100vh - 110px);min-height:420px;cursor:crosshair}
+.map-note{margin:.2rem 0 0;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:#5a5a5a}
+.cd-info .lap .lbl{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.09em}
+.cd-info .lap .big{font-size:clamp(2.6rem,2.2vw + 1rem,3.6rem);font-weight:300;line-height:1;margin:.15rem 0 .35rem}
+.cd-info .lap .bu{font-size:.45em;color:var(--muted);letter-spacing:.02em}
+.cd-info .lap .sub{font-size:.85rem;color:var(--muted);letter-spacing:.04em;margin:0 0 .5rem}
+#circ-figs table.fig tbody{display:grid;grid-template-columns:1fr 1fr;column-gap:1.8rem}
+#circ-figs table.fig tr{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;border-bottom:1px solid var(--line)}
+#circ-figs table.fig td{border:0;padding:.45rem .2rem}
+#circ-figs table.fig td:first-child{font-size:.8rem;text-transform:uppercase;letter-spacing:.09em}
+#circ-figs table.fig td:nth-child(2){font-size:clamp(1.2rem,.9vw + .5rem,1.6rem);font-weight:400}
+#circ-figs table.fig td .u{color:var(--muted);font-size:.8rem}
+.smooth{display:flex;align-items:center;gap:1rem;margin:.9rem .2rem 0}
+.smooth .slbl{flex:none;display:flex;align-items:center;gap:.45rem;font-size:.8rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+#smooth-out{flex:none;width:8rem;text-align:right;font-size:clamp(1rem,.5vw + .5rem,1.2rem);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+#view-circuit-data .actions{margin:.9rem .2rem 0;align-items:center}
+#cd-charts{display:flex;flex-direction:column}
+#cd-charts .cc{padding:.35rem 0 .1rem}
+#cd-charts .chart{height:clamp(90px,calc((100vh - 500px) / var(--n)),300px)}
+#flat-note{margin:.4rem 0 0 40px}
+@media (max-width:1000px){#circ-data{grid-template-columns:1fr;grid-template-areas:"m" "i" "c"}.cd-map{position:static}#map-data{height:60vh}#cd-charts .chart{height:180px}}
 .field.choice .unit{display:none}
 .form-grid.withref .field .refv{grid-column:4;grid-row:1}
 

@@ -127,9 +127,20 @@ async function refreshCircuit() {
   const r = await callJson('circuit_preview', [JSON.stringify(c)]);
   S.preview = r;
   $('issues-circuit').innerHTML = issueHtml(r.issues || []);
-  $('circuit-info').innerHTML = r.ok
-    ? `<b>${escapeHtml(S.circuitName)}</b> · ${c.x.length} points · length ${(r.length_m / 1000).toFixed(3)} km · height: ${c.z ? 'yes' : 'no'} · banking: ${c.bank_deg ? 'yes' : 'no'} · direction: ${c.reverse ? 'reversed' : 'as in the file'}`
-    : '<b>This circuit cannot be used.</b>';
+  $('circ-name').textContent = S.circuitName;
+  if (r.ok) {
+    const f = r.figures, sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
+    const row = (label, value, unit = '') => `<tr><td>${label}</td><td>${value}${unit ? ` <span class="u">${unit}</span>` : ''}</td></tr>`;
+    $('circ-length').innerHTML = `${(r.length_m / 1000).toFixed(3)}<span class="bu"> km</span>`;
+    $('circ-sub').textContent = `${f.points} points · one every ${f.spacing_m.toFixed(1)} m · direction ${c.reverse ? 'reversed' : 'as in the file'}`;
+    $('circ-figs').innerHTML = '<table class="fig">' +
+      (r.has_height ? row('Height', `${f.height_min_m.toFixed(1)} to ${f.height_max_m.toFixed(1)}`, 'm') + row('Total climb', f.climb_m.toFixed(0), 'm') +
+        row('Steepest climb / descent', `${sg(f.slope_max_pct)} / ${sg(f.slope_min_pct)}`, '%') : row('Height', 'flat')) +
+      (r.has_bank ? row('Largest bank', f.bank_max_deg.toFixed(1), '°') : row('Bank', 'none')) +
+      row('Tightest radius', f.radius_min_m ? f.radius_min_m.toFixed(0) : '—', f.radius_min_m ? 'm' : '') + '</table>';
+  } else {
+    $('circ-length').textContent = ''; $('circ-sub').textContent = 'This circuit cannot be used.'; $('circ-figs').innerHTML = '';
+  }
   showSmoothing();
   drawCircuitData();
 }
@@ -153,11 +164,79 @@ function drawCircuitData() {
   if (S.view !== 'circuit-data' || !S.circuit) return;
   const c = S.circuit, p = S.preview;
   S.mapPick = drawMap($('map-data'), c.x, c.y, { start: c.start, dir: c.reverse ? -1 : 1 });
-  const show = !!(p && p.ok && (p.has_height || p.has_bank));     // height and bank along the lap, from the file
-  $('height-data').hidden = !show;
-  $('height-none').hidden = !(p && p.ok) || show;
-  if (show) chart('ch-height-data', alignAlong(lapHeightChart(p, true), p, true));
+  const ok = !!(p && p.ok);
+  $('cd-charts').hidden = !ok;
+  if (!ok) return;
+  if (S.mapPick) drawKmMarks($('map-data'), S.mapPick, p);
+  $('cc-z').hidden = !p.has_height; $('cc-bank').hidden = !p.has_bank; $('flat-note').hidden = p.has_height || p.has_bank;
+  const ids = ['ch-curv'].concat(p.has_height ? ['ch-z'] : [], p.has_bank ? ['ch-bank'] : []);
+  $('cd-charts').style.setProperty('--n', Math.max(ids.length, 2));     // alone, the curvature takes half the height
+  const make = { 'ch-curv': curvatureChart, 'ch-z': q => circuitProfileChart(q, 'z_m', 'Height (m)'), 'ch-bank': q => circuitProfileChart(q, 'bank_deg', 'Bank (°)') };
+  ids.forEach((id, k) => chart(id, circuitAlong(make[id](p), p, k === ids.length - 1)));
+  circuitLink.set(ids, p);
 }
+
+// The charts of the circuit page move together, and the point under the cursor is shown on the map with its values.
+// Hovering the map does the same the other way round.
+const circuitLink = (() => {
+  let ids = [], p = null, last = -1, installed = false;
+  const over = () => $('map-data-hover');
+  function clear() { const cv = over(); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); last = -1; }
+  function ring(i) {
+    if (i === last || !S.mapPick) return;
+    last = i;
+    const cv = over(), m = $('map-data'), W = m.clientWidth, H = m.clientHeight, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const [x, y] = S.mapPick.xy(p.x_m[i], p.y_m[i]);
+    g.lineWidth = 4; g.strokeStyle = '#000'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.stroke();
+    g.lineWidth = 1.3; g.strokeStyle = '#f2f2f2'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.stroke();
+    const d = p.position_m[i], k = Math.abs(p.curvature[i]), sg = v => (v < -0.05 ? '−' : v > 0.05 ? '+' : '') + Math.abs(v).toFixed(1);
+    const lines = [[d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m', ''], ['Radius', k < 1e-3 ? 'straight' : (1 / k).toFixed(0) + ' m']];
+    if (p.has_height) lines.push(['Height', p.z_m[i].toFixed(1) + ' m'], ['Slope', sg(p.slope_pct[i]) + ' %']);
+    if (p.has_bank) lines.push(['Bank', sg(p.bank_deg[i]) + '°']);
+    g.font = '500 13px ' + FONT;
+    const w = Math.max(...lines.map(([a, b]) => g.measureText(a).width + (b ? g.measureText(b).width + 20 : 0))) + 20, h = 12 + 18 * lines.length;
+    let bx = x + 14, by = y - h - 8; if (bx + w > W - 4) bx = x - 14 - w; if (by < 4) by = y + 12; if (by + h > H - 4) by = H - 4 - h;
+    g.fillStyle = 'rgba(0,0,0,.82)'; g.fillRect(bx, by, w, h);
+    lines.forEach(([a, b], n) => {
+      const ty = by + 21 + 18 * n;
+      g.textAlign = 'left'; g.fillStyle = n === 0 ? '#f2f2f2' : '#8a8a8a'; g.fillText(a, bx + 10, ty);
+      if (b) { g.textAlign = 'right'; g.fillStyle = '#f2f2f2'; g.fillText(b, bx + w - 10, ty); }
+    });
+    g.textAlign = 'left';
+  }
+  function nearest(cx, cy) {             // the point of the lap table nearest to the cursor, or -1 if it is far from the track
+    let best = -1, bd = 26 * 26;
+    for (let i = 0; i < p.x_m.length; i++) { const [a, b] = S.mapPick.xy(p.x_m[i], p.y_m[i]), d = (a - cx) ** 2 + (b - cy) ** 2; if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  const hideTip = () => { const c = charts[ids[0]]; if (c) c.dispatchAction({ type: 'hideTip' }); };
+  return {
+    set(newIds, newP) {
+      ids = newIds; p = newP; last = -1; clear();
+      const step = p.position_m[1] - p.position_m[0];
+      for (const id of ids) {
+        const c = charts[id]; if (!c) continue;
+        c.group = 'circuit-data';
+        c.off('updateAxisPointer'); c.off('globalout');
+        c.on('updateAxisPointer', e => { const a = e.axesInfo && e.axesInfo.find(x => x.axisDim === 'x'); if (a) ring(Math.min(p.x_m.length - 1, Math.max(0, Math.round(a.value / step)))); });
+        c.on('globalout', clear);
+      }
+      echarts.connect('circuit-data');
+      if (installed) return;
+      installed = true;
+      $('map-data').addEventListener('mousemove', e => {
+        if (!S.mapPick || !p) return;
+        const r = $('map-data').getBoundingClientRect(), i = nearest(e.clientX - r.left, e.clientY - r.top), c = charts[ids[0]];
+        if (i < 0) { clear(); hideTip(); return; }
+        if (c) c.dispatchAction({ type: 'showTip', seriesIndex: c.getOption().series.length - 1, dataIndex: i });
+        ring(i);
+      });
+      $('map-data').addEventListener('mouseleave', () => { clear(); hideTip(); });
+    },
+  };
+})();
 
 async function importCircuit(file) {
   const r = await callJson('parse_circuit', [await readFile(file)]);

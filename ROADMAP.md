@@ -39,7 +39,8 @@
 - Ways of driving an acceleration segment compared where they all have the same speed (the limit of a corner they all
   reach), by time only: no estimate of the time to catch up.
 - Curvature smoothing: by default twice the distance between the points of the file (at least 6 m), and a slider on
-  the circuit page to change it. Height and bank of the circuit shown before calculating.
+  the circuit page to change it. The circuit page draws the map large, with marks every kilometre, and beside it the
+  curvature (from the points and smoothed), height and bank along the lap, linked to the map by the cursor.
 
 ## Discarded
 - Single-screen layout, full g-g-v map, side-by-side two-car comparison, built-in competition circuits.

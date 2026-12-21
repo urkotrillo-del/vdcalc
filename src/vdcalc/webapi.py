@@ -23,8 +23,7 @@ from .registry import GROUP_LABELS, REGISTRY, Issue, validate_torque_curve, vali
 from .vehicle import VehicleDataError, parse_torque_curve_text, parse_vehicle_text, vehicle_from_dict
 from . import whatif as whatif_module
 
-LAP_DS = 2.0                  # [m] point spacing of the lap and of the 'what if' study (the same, so they agree)
-CIRCUIT_PREVIEW_DS = 4.0      # [m] coarser: the preview only draws the outline
+LAP_DS = 2.0                  # [m] point spacing of the lap, the 'what if' study and the circuit preview (all agree)
 
 
 def _dump(obj) -> str:
@@ -118,22 +117,44 @@ def _track(circuit: dict, ds=LAP_DS):
                        smooth_m=_smoothing(circuit))
 
 
+def _rounded(values, decimals: int) -> list:
+    """Fewer digits for the page: the preview has a value every 2 m, and only draws them."""
+    return np.round(np.asarray(values, dtype=float), decimals).tolist()
+
+
 def circuit_preview(circuit_json: str) -> str:
-    """The contour of the circuit as it will be driven (direction and finish line applied), its height and bank along
-    the distance, and the curvature smoothing: the windows offered and the default, for the lap spacing."""
+    """The circuit as it will be driven (direction and finish line applied), at the lap spacing: the line, and along
+    the distance its curvature (smoothed as for the lap, and straight from the points), height, slope and bank; a few
+    figures; and the curvature smoothing: the windows offered, the default and the one used."""
     circuit = json.loads(circuit_json)
     try:
-        track = _track(circuit, CIRCUIT_PREVIEW_DS)
+        track = _track(circuit)
+        raw = build_track(circuit["x"], circuit["y"], ds=LAP_DS, reverse=bool(circuit.get("reverse", False)),
+                          start=int(circuit.get("start", 0)), smooth_m=0.0)
     except (CircuitDataError, ValueError) as e:
         return _dump({"ok": False, "issues": _issues_of(e)})
     issues = check_circuit(circuit["x"], circuit["y"], circuit.get("z"), circuit.get("bank_deg"))
     step, chosen = table_step(track.length, LAP_DS), _smoothing(circuit)
     smoothing = smoothing_choices(circuit["x"], circuit["y"], track.length, LAP_DS)
     smoothing["used_m"] = smoothing["default_m"] if chosen is None else smoothing_points(chosen, step) * step
-    return _dump({"ok": True, "issues": _issue_list(issues), "x_m": track.x, "y_m": track.y, "length_m": track.length,
-                  "z_m": track.z, "position_m": track.s, "bank_deg": np.degrees(track.bank),
+    x, y = np.asarray(circuit["x"], dtype=float), np.asarray(circuit["y"], dtype=float)
+    gaps = np.hypot(np.diff(np.append(x, x[0])), np.diff(np.append(y, y[0])))
+    slope_pct = 100.0 * np.tan(track.slope)
+    rise = np.diff(np.append(track.z, track.z[0]))
+    k_max = float(np.abs(track.curvature).max())
+    figures = {"points": len(x), "spacing_m": float(np.median(gaps)),
+               "height_min_m": float(track.z.min()), "height_max_m": float(track.z.max()),
+               "climb_m": float(rise[rise > 0].sum()),
+               "slope_max_pct": float(slope_pct.max()), "slope_min_pct": float(slope_pct.min()),
+               "bank_max_deg": float(np.degrees(np.abs(track.bank)).max()),
+               "radius_min_m": 1.0 / k_max if k_max > 0 else None}           # with the smoothing used
+    return _dump({"ok": True, "issues": _issue_list(issues), "length_m": track.length,
+                  "position_m": _rounded(track.s, 2), "x_m": _rounded(track.x, 2), "y_m": _rounded(track.y, 2),
+                  "z_m": _rounded(track.z, 3), "slope_pct": _rounded(slope_pct, 2),
+                  "bank_deg": _rounded(np.degrees(track.bank), 2),
+                  "curvature": _rounded(track.curvature, 6), "curvature_points": _rounded(raw.curvature, 6),
                   "has_height": circuit.get("z") is not None, "has_bank": circuit.get("bank_deg") is not None,
-                  "smoothing": smoothing})
+                  "figures": figures, "smoothing": smoothing})
 
 
 # ---------------------------------------------------------------------------------------------

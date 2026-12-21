@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from vdcalc import webapi
@@ -102,6 +103,25 @@ def test_the_preview_offers_the_smoothing_and_the_lap_uses_the_one_chosen(circui
     assert q["smoothing"]["used_m"] == pytest.approx(chosen)
     lap = json.loads(webapi.calculate_all(CAR, "{}", json.dumps({**circuit, "smooth_m": chosen})))["circuit"]["summary"]
     assert lap["smoothing_m"] == pytest.approx(chosen)
+
+
+def test_preview_has_the_profiles_of_the_lap(circuit):
+    """The preview is the circuit of the lap: the same spacing, curvature and height, and the curvature straight from
+    the points (without smoothing) beside it."""
+    from vdcalc.circuit import build_track
+    p = json.loads(webapi.circuit_preview(json.dumps(circuit)))
+    t = build_track(circuit["x"], circuit["y"], circuit.get("z"), circuit.get("bank_deg"), ds=webapi.LAP_DS)
+    n = len(t.s)
+    for key in ("position_m", "x_m", "y_m", "z_m", "slope_pct", "bank_deg", "curvature", "curvature_points"):
+        assert len(p[key]) == n, key
+    assert np.allclose(p["curvature"], t.curvature, atol=1e-6) and np.allclose(p["z_m"], t.z, atol=1e-3)
+    raw = np.asarray(p["curvature_points"])
+    assert np.abs(raw).max() >= np.abs(p["curvature"]).max()          # averaging never makes a corner tighter
+    f = p["figures"]
+    assert f["points"] == len(circuit["x"]) and f["height_min_m"] <= f["height_max_m"] and f["climb_m"] >= 0
+    assert f["radius_min_m"] == pytest.approx(1 / np.abs(t.curvature).max())
+    none = json.loads(webapi.circuit_preview(json.dumps({**circuit, "smooth_m": 0})))
+    assert np.allclose(none["curvature"], none["curvature_points"])
 
 
 def test_a_smoothing_out_of_range_is_an_error(circuit):

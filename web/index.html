@@ -69,23 +69,26 @@
 
   <!-- ============ DATA: CIRCUIT ============ -->
   <section id="view-circuit-data" class="view" hidden>
-    <div class="bar">
-      <div class="actions">
-        <button id="btn-load-circuit">Import CSV…</button>
-        <input type="file" id="file-circuit" accept=".csv,.txt,text/csv,text/plain" hidden>
-        <button id="btn-reverse">Reverse direction</button>
-      </div>
-    </div>
     <div id="issues-circuit" class="issues"></div>
-    <div class="card">
-      <p class="small muted">File columns: <code>x_m, y_m</code> and optionally <code>z_m, bank_deg</code>. The first point is the finish line.
-        Click on the map to move the finish line. Positive bank tilts the road to the left of the direction of travel.</p>
-      <p id="circuit-info" class="small"></p>
-      <div class="smooth"><span class="slbl">Curvature smoothing</span><input type="range" id="smooth" min="0" max="5" step="1" value="2" aria-label="Curvature smoothing"><output id="smooth-out"></output></div>
-      <p class="small muted smooth-help">The curvature of the line is averaged over this length of road. It removes the small waves of the line drawn through the points, which make the joins between straights and corners look tighter than they are, but a corner shorter than this length looks more open than it is. The default is twice the usual distance between the points of the file.</p>
-      <div class="pnl"><canvas id="map-data" class="map"></canvas></div>
-      <div class="pnl cc" id="height-data"><div class="ct">Height <span class="u">(m)</span> and bank <span class="u">(°)</span></div><div id="ch-height-data" class="chart"></div></div>
-      <p id="height-none" class="small muted" hidden>The file has no height or bank: the circuit is flat.</p>
+    <div id="circ-data">
+      <div class="cd-map">
+        <div class="map-wrap"><canvas id="map-data" class="map" title="Click to move the finish line"></canvas><canvas id="map-data-hover" class="map-hover" aria-hidden="true"></canvas></div>
+        <p class="map-note">Click on the map to move the finish line</p>
+      </div>
+      <div class="cd-info">
+        <div class="lap"><div id="circ-name" class="lbl"></div><div id="circ-length" class="big"></div><div id="circ-sub" class="sub"></div></div>
+        <div id="circ-figs"></div>
+        <div class="smooth"><span class="slbl">Curvature smoothing <span class="tip" tabindex="0" data-tip="The curvature of the line is averaged over this length of road. It removes the small waves of the line drawn through the points, which make the joins between straights and corners look tighter than they are, but a corner shorter than this length looks more open than it is. The default is twice the usual distance between the points of the file.">i</span></span><input type="range" id="smooth" min="0" max="5" step="1" value="2" aria-label="Curvature smoothing"><output id="smooth-out"></output></div>
+        <div class="actions"><button id="btn-load-circuit">Import CSV…</button><input type="file" id="file-circuit" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <button id="btn-reverse">Reverse direction</button>
+          <span class="tip" tabindex="0" data-tip="File columns: x_m, y_m and optionally z_m, bank_deg: the centre line in the order of travel. The first point is the finish line and the line closes by itself. Positive bank tilts the road to the left of the direction of travel.">i</span></div>
+      </div>
+      <div id="cd-charts">
+        <div class="cc"><div class="ct">Curvature <span class="u">(1/m)</span> · positive turns left</div><div id="ch-curv" class="chart"></div></div>
+        <div class="cc" id="cc-z"><div class="ct">Height <span class="u">(m)</span></div><div id="ch-z" class="chart"></div></div>
+        <div class="cc" id="cc-bank"><div class="ct">Bank <span class="u">(°)</span> · positive tilts left</div><div id="ch-bank" class="chart"></div></div>
+        <p id="flat-note" class="small muted" hidden>The file has no height or bank: the circuit is flat.</p>
+      </div>
     </div>
   </section>
 
